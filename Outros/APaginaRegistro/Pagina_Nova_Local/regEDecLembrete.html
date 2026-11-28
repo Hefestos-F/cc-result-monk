@@ -490,7 +490,7 @@
         </div>
         <div class="accent" aria-hidden="true"></div>
         <div id="painelAlertas" class="card ContpainelAlertas">
-          <button class="btn btn-secondary" onclick="adicionarLembrete()">
+          <button class="btn btn-secondary" id="adicionarLembrete">
             Adicionar
           </button>
           <div id="lembrete_0" class="lembrete">
@@ -1012,80 +1012,135 @@
       let alertaTimer;
       let alertaFim;
 
+      const timers = {};
+
       const variLembrete = {
         repetir: 1,
       };
 
-      function definicoesLembrete(qual, textoLembrete) {
+      function definicoesLembrete(qual) {
         //const listasLembretes = document.querySelectorAll('[id*="lembrete_"]');
 
+        const painelAlertas = Byid("painelAlertas");
+
+        if (!painelAlertas) {
+          Hlog("painelAlertas falso");
+          return;
+        }
+
         const divLembrete = document.createElement("div");
-        divLembrete.id = "lembrete_0";
+        divLembrete.id = "lembrete_" + qual;
+        divLembrete.className = "lembrete";
+        //divLembrete.classList.add("separadorC");
+        function divInter() {
+          const div = document.createElement("div");
+          div.className = "field field--stacked";
+          return div;
+        }
+        function olabel(textoLabel) {
+          const label = document.createElement("label");
+          label.className = "label";
+          label.textContent = textoLabel;
+          return label;
+        }
 
+        function oinput(idinput) {
+          const input = document.createElement("input");
+          input.className = "input-plain";
+          input.id = idinput + qual;
+          return input;
+        }
 
-        <div id="lembrete_0" class="lembrete">
-            <div class="field field--stacked">
-              <label class="label">Mensagem</label>
-              <input
-                id="alertaMensagem_0"
-                class="input-plain"
-                value="Beber água"
-              />
-            </div>
+        function obutton(idbutton, aClass) {
+          const button = document.createElement("button");
+          button.className = aClass;
+          button.id = idbutton + qual;
+          return button;
+        }
 
-            <div class="field field--stacked">
-              <label class="label">Intervalo (minutos)</label>
-              <input
-                id="alertaMinutos_0"
-                type="number"
-                class="input-plain"
-                value="60"
-                min="1"
-              />
-            </div>
+        const divLembreteinter = divInter();
 
-            <button id="iniciarLembrete_0" class="btn btn-primary">
-              ▶ Iniciar
-            </button>
+        const alertaMensagem = oinput("alertaMinutos_");
 
-            <button id="pararLembrete_0" class="btn btn-secondary">
-              ⏹ Parar
-            </button>
+        divLembreteinter.append(olabel("Mensagem"), alertaMensagem);
 
-            <button id="exluirLembrete_0" class="btn btn-secondary">
-              Excluir
-            </button>
-          </div>
+        const divLembreteinterSeg = divInter();
 
-        const minutos = Number(Byid("alertaMinutos_" + qual).value);
+        const alertaMinutos = oinput("alertaMinutos_");
 
-        const mensagem = Byid("alertaMensagem_" + qual).value;
+        divLembreteinterSeg.append(
+          olabel("Intervalo (minutos)"),
+          alertaMinutos,
+        );
 
-        alertaFim = Date.now() + minutos * 60 * 1000;
-
-        clearInterval(alertaTimer);
-
-        alertaTimer = setInterval(() => {
-          const restante = alertaFim - Date.now();
-
-          if (restante <= 0) {
-            const AlertasLembrete = Byid("AlertasLembrete");
-
-            if (AlertasLembrete) {
-              AlertasLembrete.textContent = textoLembrete;
-              AlertasLembrete.style.display = "flex";
-              setInterval(() => {
-                AlertasLembrete.style.display = "none";
-              }, 2000);
-            }
-
-            if (variLembrete.repetir)
-              alertaFim = Date.now() + minutos * 60 * 1000;
-            else clearInterval(alertaTimer);
+        const iniciarLembrete = obutton("iniciarLembrete_", "btn btn-primary");
+        iniciarLembrete.addEventListener("click", () => {
+          if (!alertaMensagem.value) {
+            alertaMensagem.placeholder = "Prenchar aqui!!";
+            return;
+          } else {
+            alertaMensagem.placeholder = "";
           }
 
-          atualizarContador();
-        }, 1000);
+          if (!alertaMinutos.value || alertaMinutos.value < 1) {
+            alertaMinutos.placeholder = "Prenchar aqui!!";
+            return;
+          } else {
+            alertaMinutos.placeholder = "";
+          }
+
+          const minutos = Number(alertaMinutos.value);
+
+          alertaFim = Date.now() + minutos * 60 * 1000;
+
+          clearInterval(timers[qual]);
+
+          timers[qual] = setInterval(() => {
+            const restante = alertaFim - Date.now();
+
+            if (restante <= 0) {
+              const AlertasLembrete = Byid("AlertasLembrete");
+
+              if (AlertasLembrete) {
+                AlertasLembrete.textContent = alertaMensagem.value;
+                AlertasLembrete.style.display = "flex";
+                setTimeout(() => {
+                  AlertasLembrete.style.display = "none";
+                }, 2000);
+              }
+
+              if (variLembrete.repetir)
+                alertaFim = Date.now() + minutos * 60 * 1000;
+              else clearInterval(timers[qual]);
+            }
+
+            atualizarContador();
+          }, 1000);
+        });
+
+        iniciarLembrete.textContent = "▶ Iniciar";
+        const pararLembrete = obutton("pararLembrete_", "btn btn-secondary");
+        pararLembrete.addEventListener("click", () => {
+          clearInterval(timers[qual]);
+        });
+        pararLembrete.textContent = "⏹ Parar";
+
+        const exluirLembrete = obutton("exluirLembrete_", "btn btn-secondary");
+        exluirLembrete.addEventListener("click", () => {
+          clearInterval(timers[qual]);
+          divLembrete.remove();
+        });
+        exluirLembrete.textContent = "Excluir";
+
+        divLembrete.append(
+          divLembreteinter,
+          divLembreteinterSeg,
+          iniciarLembrete,
+          pararLembrete,
+          exluirLembrete,
+        );
+
+        painelAlertas.appendChild(divLembrete);
       }
 
       function atualizarContador() {
@@ -1106,6 +1161,14 @@
       //Carregamento ao iniciar parte alerta
       document.addEventListener("DOMContentLoaded", () => {
         const bot_alertas = Byid("bot_alertas");
+
+        definicoesLembrete(1);
+
+        const adicionarLembrete = Byid("adicionarLembrete");
+
+        adicionarLembrete.addEventListener("click", () => {
+          definicoesLembrete(1);
+        });
 
         bot_alertas.addEventListener("click", () => {
           const painelAlertas = Byid("painelAlertas");
