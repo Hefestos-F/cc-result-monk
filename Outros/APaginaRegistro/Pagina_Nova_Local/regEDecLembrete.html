@@ -1129,7 +1129,7 @@
         lembreteMinutos.style.width = "32%";
         lembreteMinutos.style.display = "flex";
         lembreteMinutos.type = "number";
-        lembreteMinutos.placeholder = "Min";
+        lembreteMinutos.placeholder = onde ? "HH" : "MM";
         lembreteMinutos.addEventListener("input", () => {
           const a = lembreteMinutos.value;
           if (onde ? a > 23 : a > 99) lembreteMinutos.value = 1;
@@ -1146,7 +1146,7 @@
         lembreteSegundos.style.width = "32%";
         lembreteSegundos.style.display = "flex";
         lembreteSegundos.type = "number";
-        lembreteSegundos.placeholder = "Seg";
+        lembreteSegundos.placeholder = onde ? "MM" : "SS";
         lembreteSegundos.addEventListener("input", () => {
           const a = lembreteSegundos.value;
           if (a > 59) lembreteSegundos.value = 1;
@@ -1188,15 +1188,21 @@
             if (faltaPreencher) return;
 
             const Segundos = Number(
-              converterParaSegundos(contagens[ondeSalva].lembreteTime),
+              converterParaSegundos(contagens[ondeSalva].lembreteTime) -
+                (onde ? converterParaSegundos(dataHoraFormat().hora) : 0),
             );
+
+            if (Segundos < 0) {
+              Hlog("Menor de Zero");
+              return;
+            }
 
             contagens[ondeSalva].alertaFim = Date.now() + Segundos * 1000;
 
             clearInterval(contagens[ondeSalva].timers);
 
             contagens[ondeSalva].timers = setInterval(() => {
-              compararDatas(a, b);
+              //if (onde) compararDatas(dataHoraFormat(), 0);
 
               const restante = contagens[ondeSalva].alertaFim - Date.now();
 
@@ -1222,7 +1228,7 @@
                 }
               }
 
-              atualizarContador(qual);
+              atualizarContador(qual, ondeSalva, onde);
             }, 1000);
 
             iniciarLembrete.textContent = "⏹ Parar";
@@ -1258,7 +1264,7 @@
           atualizarBotao(repetirLembrete, contagens[ondeSalva].repetirContagem);
         });
 
-        contagens[ondeSalva].repetirContagem = 1;
+        contagens[ondeSalva].repetirContagem = onde ? 0 : 1;
 
         repetirLembrete.textContent = "Repetir";
 
@@ -1290,9 +1296,10 @@
 
         const divLembreteTimer = document.createElement("div");
         divLembreteTimer.className = "com_gap10";
-        const labelTimer = olabel(onde ? "Hora" : "Contador");
+        const labelTimer = olabel(onde ? "Falta:" : "Contador:");
         const labelTimerValor = olabel("00:00:00");
-        labelTimerValor.id = "labelTimerValor_" + qual;
+        labelTimerValor.id =
+          "labelTimerValor" + (onde ? "Alerta" : "Lembrete") + "_" + qual;
 
         divLembreteTimer.append(labelTimer, labelTimerValor);
 
@@ -1307,7 +1314,7 @@
         conteinerLembrete.appendChild(divLembrete);
       }
 
-      function atualizarContador(qual) {
+      function atualizarContador(qual, ondeSalva, onde) {
         const restante = Math.max(
           0,
           contagens[ondeSalva].alertaFim - Date.now(),
@@ -1319,7 +1326,9 @@
 
         const segundos = Math.floor((restante % 60000) / 1000);
 
-        Byid("labelTimerValor_" + qual).innerText =
+        Byid(
+          "labelTimerValor" + (onde ? "Alerta" : "Lembrete") + "_" + qual,
+        ).innerText =
           `⏰ ${horas.toString().padStart(2, "0")}:` +
           `${minutos.toString().padStart(2, "0")}:` +
           `${segundos.toString().padStart(2, "0")}`;
