@@ -425,6 +425,7 @@
         gap: 10px;
         align-items: center;
         justify-content: center;
+        flex-wrap: wrap;
       }
 
       .formaDaHora {
@@ -1006,6 +1007,17 @@
 
       const contagens = {};
 
+      function dataHoraFormat() {
+        const agora = new Date();
+
+        const dataHora = {
+          data: agora.toLocaleDateString("pt-BR"), // dd/mm/aaaa
+
+          hora: agora.toLocaleTimeString("pt-BR"), // hh:mm:ss
+        };
+        return dataHora;
+      }
+
       function converterParaSegundos(tempo) {
         // Mais tolerante: aceita "HH:MM:SS", "MM:SS" e números; retorna segundos inteiros.
         if (tempo == null || tempo === "") return 0;
@@ -1032,10 +1044,34 @@
         return 0;
       }
 
-      function definicoesLembrete(qual) {
+      function compararDatas(a, b) {
+        // Validação básica
+        if (!a?.data || !a?.hora || !b?.data || !b?.hora) {
+          throw new Error(
+            "Objetos precisam ter {data: 'YYYY-MM-DD', hora: 'HH:MM:SS'}",
+          );
+        }
+
+        // Usa horário local (interpretação padrão do JS para strings ISO sem timezone)
+        const da = new Date(`${a.data}T${a.hora}`);
+        const db = new Date(`${b.data}T${b.hora}`);
+
+        // Verifica se datas são válidas
+        if (isNaN(da) || isNaN(db)) {
+          throw new Error(
+            "Data/hora inválidas. Formato esperado: 'YYYY-MM-DD' e 'HH:MM:SS'.",
+          );
+        }
+
+        return da.getTime() > db.getTime();
+      }
+
+      function definicoesLembrete(qual, onde = 0) {
         //const listasLembretes = document.querySelectorAll('[id*="lembrete_"]');
 
-        const conteinerLembrete = Byid("conteinerLembrete");
+        const textoOnde = onde ? "conteinerAlerta" : "conteinerLembrete";
+
+        const conteinerLembrete = Byid(textoOnde);
 
         //conteinerLembrete conteinerAlerta
 
@@ -1045,7 +1081,7 @@
         }
 
         const divLembrete = document.createElement("div");
-        divLembrete.id = "lembrete_" + qual;
+        divLembrete.id = (onde ? "alerta_" : "lembrete_") + qual;
         divLembrete.className = "lembrete";
         //divLembrete.classList.add("separadorC");
         function divInter() {
@@ -1074,13 +1110,18 @@
           return button;
         }
 
-        contagens[qual] = {};
+        const ondeSalva = qual + (onde ? "A" : "L");
+
+        contagens[ondeSalva] = {};
 
         const divLembreteinter = divInter();
 
         const alertaMensagem = oinput("alertaMensagem_");
 
-        divLembreteinter.append(olabel("Lembrete"), alertaMensagem);
+        divLembreteinter.append(
+          olabel(onde ? "Alerta" : "Lembrete"),
+          alertaMensagem,
+        );
 
         const divLembreteinterSeg = divInter();
 
@@ -1091,14 +1132,15 @@
         lembreteMinutos.placeholder = "Min";
         lembreteMinutos.addEventListener("input", () => {
           const a = lembreteMinutos.value;
-          if (a > 99) lembreteMinutos.value = 1;
+          if (onde ? a > 23 : a > 99) lembreteMinutos.value = 1;
 
-          const Seg = contagens[qual].lembreteTime.split(":")[1];
+          const Seg = contagens[ondeSalva].lembreteTime.split(":")[1];
 
-          contagens[qual].lembreteTime = a.padStart(2, "0") + ":" + Seg;
+          contagens[ondeSalva].lembreteTime =
+            a.padStart(2, "0") + ":" + Seg + (onde ? ":00" : "");
         });
 
-        contagens[qual].lembreteTime = "00:00";
+        contagens[ondeSalva].lembreteTime = "00:00";
 
         const lembreteSegundos = oinput("lembreteSegundos_");
         lembreteSegundos.style.width = "32%";
@@ -1109,9 +1151,10 @@
           const a = lembreteSegundos.value;
           if (a > 59) lembreteSegundos.value = 1;
 
-          const Min = contagens[qual].lembreteTime.split(":")[0];
+          const Min = contagens[ondeSalva].lembreteTime.split(":")[0];
 
-          contagens[qual].lembreteTime = Min + ":" + a.padStart(2, "0");
+          contagens[ondeSalva].lembreteTime =
+            Min + ":" + a.padStart(2, "0") + (onde ? ":00" : "");
         });
 
         const divtres = document.createElement("div");
@@ -1119,14 +1162,18 @@
 
         divtres.append(lembreteMinutos, lembreteSegundos);
 
-        divLembreteinterSeg.append(olabel("Intervalo (Min:Seg)"), divtres);
+        divLembreteinterSeg.append(
+          olabel(onde ? "Hora (HH:MM)" : "Intervalo (MM:SS)"),
+          divtres,
+        );
 
         const iniciarLembrete = obutton("iniciarLembrete_", "btn btn-primary");
         iniciarLembrete.addEventListener("click", () => {
-          contagens[qual].iniciouContagem = !contagens[qual].iniciouContagem;
+          contagens[ondeSalva].iniciouContagem =
+            !contagens[ondeSalva].iniciouContagem;
 
           let faltaPreencher = 0;
-          if (contagens[qual].iniciouContagem) {
+          if (contagens[ondeSalva].iniciouContagem) {
             if (!alertaMensagem.value) {
               alertaMensagem.placeholder = "Prenchar aqui!!";
               faltaPreencher = 1;
@@ -1141,15 +1188,17 @@
             if (faltaPreencher) return;
 
             const Segundos = Number(
-              converterParaSegundos(contagens[qual].lembreteTime),
+              converterParaSegundos(contagens[ondeSalva].lembreteTime),
             );
 
-            contagens[qual].alertaFim = Date.now() + Segundos * 1000;
+            contagens[ondeSalva].alertaFim = Date.now() + Segundos * 1000;
 
-            clearInterval(contagens[qual].timers);
+            clearInterval(contagens[ondeSalva].timers);
 
-            contagens[qual].timers = setInterval(() => {
-              const restante = contagens[qual].alertaFim - Date.now();
+            contagens[ondeSalva].timers = setInterval(() => {
+              compararDatas(a, b);
+
+              const restante = contagens[ondeSalva].alertaFim - Date.now();
 
               if (restante <= 0) {
                 const AlertasLembrete = Byid("AlertasLembrete");
@@ -1162,14 +1211,14 @@
                   }, 2000);
                 }
 
-                if (contagens[qual].repetirContagem) {
-                  contagens[qual].alertaFim = Date.now() + Segundos * 1000;
+                if (contagens[ondeSalva].repetirContagem) {
+                  contagens[ondeSalva].alertaFim = Date.now() + Segundos * 1000;
                 } else {
-                  clearInterval(contagens[qual].timers);
+                  clearInterval(contagens[ondeSalva].timers);
 
                   iniciarLembrete.textContent = "▶ Iniciar";
                   atualizarBotao(iniciarLembrete, 1);
-                  contagens[qual].iniciouContagem = 0;
+                  contagens[ondeSalva].iniciouContagem = 0;
                 }
               }
 
@@ -1179,11 +1228,14 @@
             iniciarLembrete.textContent = "⏹ Parar";
           } else {
             iniciarLembrete.textContent = "▶ Iniciar";
-            clearInterval(contagens[qual].timers);
+            clearInterval(contagens[ondeSalva].timers);
             labelTimerValor.textContent = "00:00:00";
           }
 
-          atualizarBotao(iniciarLembrete, !contagens[qual].iniciouContagem);
+          atualizarBotao(
+            iniciarLembrete,
+            !contagens[ondeSalva].iniciouContagem,
+          );
         });
 
         iniciarLembrete.textContent = "▶ Iniciar";
@@ -1200,25 +1252,30 @@
         }
 
         repetirLembrete.addEventListener("click", () => {
-          contagens[qual].repetirContagem = !contagens[qual].repetirContagem;
+          contagens[ondeSalva].repetirContagem =
+            !contagens[ondeSalva].repetirContagem;
 
-          atualizarBotao(repetirLembrete, contagens[qual].repetirContagem);
+          atualizarBotao(repetirLembrete, contagens[ondeSalva].repetirContagem);
         });
 
-        contagens[qual].repetirContagem = 1;
+        contagens[ondeSalva].repetirContagem = 1;
 
         repetirLembrete.textContent = "Repetir";
 
         const exluirLembrete = obutton("exluirLembrete_", "btn btn-secondary");
         exluirLembrete.addEventListener("click", () => {
-          clearInterval(contagens[qual].timers);
+          clearInterval(contagens[ondeSalva].timers);
           divLembrete.remove();
         });
         exluirLembrete.textContent = "Excluir";
 
         const divBotoes = document.createElement("div");
         divBotoes.className = "divBotoes";
-        divBotoes.append(iniciarLembrete, repetirLembrete, exluirLembrete);
+        divBotoes.append(
+          iniciarLembrete,
+          onde ? "" : repetirLembrete,
+          exluirLembrete,
+        );
 
         const divaoLado = document.createElement("div");
         divaoLado.className = "divBotoes";
@@ -1233,7 +1290,7 @@
 
         const divLembreteTimer = document.createElement("div");
         divLembreteTimer.className = "com_gap10";
-        const labelTimer = olabel("Contador");
+        const labelTimer = olabel(onde ? "Hora" : "Contador");
         const labelTimerValor = olabel("00:00:00");
         labelTimerValor.id = "labelTimerValor_" + qual;
 
@@ -1251,7 +1308,10 @@
       }
 
       function atualizarContador(qual) {
-        const restante = Math.max(0, contagens[qual].alertaFim - Date.now());
+        const restante = Math.max(
+          0,
+          contagens[ondeSalva].alertaFim - Date.now(),
+        );
 
         const horas = Math.floor(restante / 3600000);
 
@@ -1269,44 +1329,51 @@
       document.addEventListener("DOMContentLoaded", () => {
         const bot_alertas = Byid("bot_alertas");
 
-        definicoesLembrete(0);
-
-        const adicionarLembrete = Byid("adicionarLembrete");
-
-        adicionarLembrete.addEventListener("click", () => {
-          Hlog("adicionarLembrete Clicado");
-          const conteinerLembrete = Byid("conteinerLembrete");
-          if (!conteinerLembrete) {
-            Hlog("conteinerLembrete Falso");
-            return;
-          }
-          const todosLembretes =
-            conteinerLembrete.querySelectorAll('[id*="lembrete_"]');
-          if (todosLembretes.length > 0) {
-            const NExistentes = [];
-            todosLembretes.forEach((item) => {
-              NExistentes.push(Number(item.id.split("_")[1]));
-            });
-            //Hlog("NExistentes :", NExistentes);
-            for (let i = 0; i < 50; i++) {
-              if (!NExistentes.includes(i)) {
-                //Hlog("NExistentes nao existente", i);
-
-                definicoesLembrete(i);
-                i = 50;
-              }
-            }
-          } else {
-            definicoesLembrete(0);
-          }
-        });
-
         bot_alertas.addEventListener("click", () => {
           const painelAlertas = Byid("painelAlertas");
 
           if (painelAlertas)
             painelAlertas.style.display =
               painelAlertas.style.display != "flex" ? "flex" : "none";
+        });
+
+        ["adicionarLembrete", "adicionarAlerta"].forEach((qual) => {
+          const Oqual = qual == "adicionarAlerta";
+          const conteiner = Oqual ? "conteinerAlerta" : "conteinerLembrete";
+
+          definicoesLembrete(0, Oqual);
+
+          const adicionarLembrete = Byid(qual);
+
+          adicionarLembrete.addEventListener("click", () => {
+            Hlog("adicionarLembrete Clicado");
+            const conteinerLembrete = Byid(conteiner);
+            if (!conteinerLembrete) {
+              Hlog("Falso ", conteiner);
+              return;
+            }
+            const todosLembretes = conteinerLembrete.querySelectorAll(
+              `[id*="${Oqual ? "alerta" : "lembrete"}_"]`,
+            );
+            if (todosLembretes.length > 0) {
+              const NExistentes = [];
+              todosLembretes.forEach((item) => {
+                NExistentes.push(Number(item.id.split("_")[1]));
+              });
+              //Hlog("NExistentes :", NExistentes);
+              for (let i = 0; i < 50; i++) {
+                if (!NExistentes.includes(i)) {
+                  //Hlog("NExistentes nao existente", i);
+
+                  definicoesLembrete(i, Oqual);
+                  i = 50;
+                }
+              }
+            } else {
+              definicoesLembrete(0, Oqual);
+              Hlog("Nada Enconstado com id ", qual);
+            }
+          });
         });
       });
 
