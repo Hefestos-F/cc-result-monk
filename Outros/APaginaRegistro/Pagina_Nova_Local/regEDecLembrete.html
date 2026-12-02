@@ -203,6 +203,10 @@
         margin: 2px 0 6px;
       }
 
+      .card .corLaranja {
+        background: var(--orange);
+      }
+
       select {
         display: block;
         width: 100%;
@@ -434,6 +438,12 @@
         align-items: center;
       }
 
+      .divNotifi {
+        position: fixed;
+        top: 30px;
+        left: 30px;
+      }
+
       /* Mobile */
       @media (max-width: 500px) {
         .row {
@@ -476,12 +486,7 @@
         <header class="header">
           <h1 id="oTitulo" class="titulo-sistema">Registro de Atendimento</h1>
 
-          <button
-            id="bot_menu"
-            class="menu-btn"
-            type="button"
-            onclick="abrirMenu()"
-          >
+          <button id="bot_menu" class="menu-btn" type="button">
             <span class="menu-icon" aria-hidden="true"></span>
           </button>
         </header>
@@ -523,7 +528,7 @@
           </button>
           <div id="conteinerAlerta" class="com_gap10"></div>
         </div>
-        <div id="AlertasLembrete" class="card">texte</div>
+        <div id="divNotifi" class="divNotifi"></div>
 
         <div id="declaracaoDeEmbarqueConteiner" style="display: none">
           <p class="muted">
@@ -1007,6 +1012,8 @@
 
       const contagens = {};
 
+      const variveisAtual = {};
+
       function dataHoraFormat() {
         const agora = new Date();
 
@@ -1194,6 +1201,7 @@
 
             if (Segundos < 0) {
               Hlog("Menor de Zero");
+              labelTimerValor.textContent = "Hora Errada !!!";
               return;
             }
 
@@ -1207,14 +1215,17 @@
               const restante = contagens[ondeSalva].alertaFim - Date.now();
 
               if (restante <= 0) {
-                const AlertasLembrete = Byid("AlertasLembrete");
+                const divNotifi = Byid("divNotifi");
 
-                if (AlertasLembrete) {
-                  AlertasLembrete.textContent = alertaMensagem.value;
-                  AlertasLembrete.style.display = "flex";
+                const notificacao = document.createElement("div");
+                notificacao.className = "card corLaranja";
+                notificacao.textContent = alertaMensagem.value;
+
+                if (divNotifi) {
+                  divNotifi.appendChild(notificacao);
                   setTimeout(() => {
-                    AlertasLembrete.style.display = "none";
-                  }, 2000);
+                    notificacao.remove();
+                  }, 10000);
                 }
 
                 if (contagens[ondeSalva].repetirContagem) {
@@ -1296,7 +1307,7 @@
 
         const divLembreteTimer = document.createElement("div");
         divLembreteTimer.className = "com_gap10";
-        const labelTimer = olabel(onde ? "Falta:" : "Contador:");
+        const labelTimer = olabel("Falta:");
         const labelTimerValor = olabel("00:00:00");
         labelTimerValor.id =
           "labelTimerValor" + (onde ? "Alerta" : "Lembrete") + "_" + qual;
@@ -1339,11 +1350,15 @@
         const bot_alertas = Byid("bot_alertas");
 
         bot_alertas.addEventListener("click", () => {
-          const painelAlertas = Byid("painelAlertas");
+          variveisAtual.bot_alertas = abrirLembreteAlerta();
+        });
 
-          if (painelAlertas)
-            painelAlertas.style.display =
-              painelAlertas.style.display != "flex" ? "flex" : "none";
+        const bot_menu = Byid("bot_menu");
+
+        bot_menu.addEventListener("click", () => {
+          variveisAtual.bot_menu = abrirMenu();
+          if (variveisAtual.bot_alertas)
+            variveisAtual.bot_alertas = abrirLembreteAlerta();
         });
 
         ["adicionarLembrete", "adicionarAlerta"].forEach((qual) => {
@@ -2531,10 +2546,24 @@
 
       function abrirMenu() {
         const conteinerMenu = Byid("conteinerMenu");
-        if (!conteinerMenu) return;
 
-        conteinerMenu.style.display =
-          conteinerMenu.style.display != "none" ? "none" : "flex";
+        let visivel = null;
+        if (conteinerMenu) {
+          visivel = conteinerMenu.style.display != "none";
+          conteinerMenu.style.display = visivel ? "none" : "flex";
+        }
+        return visivel;
+      }
+      function abrirLembreteAlerta() {
+        const painelAlertas = Byid("painelAlertas");
+
+        let visivel = null;
+        if (painelAlertas) {
+          visivel = painelAlertas.style.display != "flex";
+          painelAlertas.style.display = visivel ? "flex" : "none";
+        }
+
+        return visivel;
       }
 
       /*------------------------------------------------------
