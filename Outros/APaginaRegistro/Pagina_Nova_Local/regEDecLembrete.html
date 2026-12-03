@@ -424,6 +424,12 @@
         align-items: center;
       }
 
+      .contLemAlert {
+        overflow: auto;
+        height: 280px;
+        flex-direction: column;
+      }
+
       .com_gap10 {
         display: flex;
         gap: 10px;
@@ -521,12 +527,12 @@
           <button class="btn btn-secondary" id="adicionarLembrete">
             Adicionar Lembrete
           </button>
-          <div id="conteinerLembrete" class="com_gap10"></div>
+          <div id="conteinerLembrete" class="com_gap10 contLemAlert"></div>
           <div class="accent" aria-hidden="true"></div>
           <button class="btn btn-secondary" id="adicionarAlerta">
             Adicionar Alerta
           </button>
-          <div id="conteinerAlerta" class="com_gap10"></div>
+          <div id="conteinerAlerta" class="com_gap10 contLemAlert"></div>
         </div>
         <div id="divNotifi" class="divNotifi"></div>
 
@@ -1089,7 +1095,8 @@
 
         const divLembrete = document.createElement("div");
         divLembrete.id = (onde ? "alerta_" : "lembrete_") + qual;
-        divLembrete.className = "lembrete";
+        divLembrete.className = "card";
+        divLembrete.style.width = "368px";
         //divLembrete.classList.add("separadorC");
         function divInter() {
           const div = document.createElement("div");
@@ -1100,6 +1107,7 @@
           const label = document.createElement("label");
           label.className = "label";
           label.textContent = textoLabel;
+          //label.style.width = "150px";
           return label;
         }
 
@@ -1126,15 +1134,14 @@
         const alertaMensagem = oinput("alertaMensagem_");
 
         divLembreteinter.append(
-          olabel(onde ? "Alerta" : "Lembrete"),
+          olabel((onde ? "Alerta " : "Lembrete ") + qual),
           alertaMensagem,
         );
 
         const divLembreteinterSeg = divInter();
 
         const lembreteMinutos = oinput("lembreteMinutos_");
-        lembreteMinutos.style.width = "32%";
-        lembreteMinutos.style.display = "flex";
+        //lembreteMinutos.style.width = "32%";
         lembreteMinutos.type = "number";
         lembreteMinutos.placeholder = onde ? "HH" : "MM";
         lembreteMinutos.addEventListener("input", () => {
@@ -1150,8 +1157,7 @@
         contagens[ondeSalva].lembreteTime = "00:00";
 
         const lembreteSegundos = oinput("lembreteSegundos_");
-        lembreteSegundos.style.width = "32%";
-        lembreteSegundos.style.display = "flex";
+        //lembreteSegundos.style.width = "32%";
         lembreteSegundos.type = "number";
         lembreteSegundos.placeholder = onde ? "MM" : "SS";
         lembreteSegundos.addEventListener("input", () => {
@@ -1281,6 +1287,19 @@
 
         const exluirLembrete = obutton("exluirLembrete_", "btn btn-secondary");
         exluirLembrete.addEventListener("click", () => {
+          const conteinerLembrete = Byid(textoOnde);
+
+          //conteinerLembrete conteinerAlerta
+
+          if (!conteinerLembrete) {
+            Hlog("conteinerLembrete falso");
+            return;
+          }
+          const todosLembretes = conteinerLembrete.querySelectorAll(
+            `[id*="${onde ? "alerta" : "lembrete"}_"]`,
+          );
+          if (todosLembretes.length < 2) return;
+
           clearInterval(contagens[ondeSalva].timers);
           divLembrete.remove();
         });
@@ -1296,6 +1315,7 @@
 
         const divaoLado = document.createElement("div");
         divaoLado.className = "divBotoes";
+        divaoLado.style.width = "69%";
 
         divaoLado.append(divLembreteinter, divLembreteinterSeg);
 
@@ -1314,13 +1334,7 @@
 
         divLembreteTimer.append(labelTimer, labelTimerValor);
 
-        const divDois = document.createElement("div");
-
-        divDois.append(divLembreteTimer, divUm);
-        divDois.id = "divDois";
-        divDois.className = "card";
-
-        divLembrete.append(divDois);
+        divLembrete.append(divLembreteTimer, divUm);
 
         conteinerLembrete.appendChild(divLembrete);
       }
