@@ -4874,7 +4874,344 @@
   const dadosFilaAtendimentosComparativo = {};
   const itemExibidos = {};
 
+  const criarDiv = () => document.createElement("div");
+
+  function addLinhas(id, agente) {
+    const linhaCaixa = criarDiv();
+    linhaCaixa.id = "linha-" + id;
+    linhaCaixa.style.cssText = `
+      display: flex;
+      width: 90%;
+      justify-content: space-between;
+      border-radius: 15px;
+      padding: 0px 3px;
+      border-bottom: 1px dotted;
+      margin-bottom: 4px;
+      `;
+
+    const itemNome = criarDiv();
+    itemNome.id = "nome-" + id;
+    itemNome.textContent = dosiNomes(agente);
+
+    // background: ${status == "Atendendo" ? "#b9b9b9" : status == "Ausente" ? "#fff0af" : ""};
+    const itemStatus = criarDiv();
+    itemStatus.id = "status-" + id;
+
+    const tempoAtendendo = criarDiv();
+    tempoAtendendo.id = "atendendo-" + id;
+
+    const tempoDisponivel = criarDiv();
+    tempoDisponivel.id = "disponivel-" + id;
+
+    linhaCaixa.append(itemNome, itemStatus, tempoAtendendo, tempoDisponivel);
+    return linhaCaixa;
+  }
+
+  function addCaixaDaListaDisponivel() {
+    const aCaixaDaListaDisponivel = document.getElementById(
+      "aCaixaDaListaDisponivel",
+    );
+    if (!config.disponibilidade) {
+      if (aCaixaDaListaDisponivel) aCaixaDaListaDisponivel.remove();
+      return 0;
+    }
+
+    if (aCaixaDaListaDisponivel) {
+      return aCaixaDaListaDisponivel;
+    }
+    Hlog("aCaixaDaListaDisponivel nao encontrado");
+
+    const aCaixaDaLista = criarDiv();
+    aCaixaDaLista.id = "aCaixaDaListaDisponivel";
+    aCaixaDaLista.style.cssText = `
+        color: rgba(4, 4, 19, .56);
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: 10px;
+      `;
+
+    const abaInteracaoConcluida = document.getElementById("pane-active");
+
+    if (!abaInteracaoConcluida) {
+      Hlog("pane-active nao encontrado");
+      return 0;
+    }
+
+    const opai = abaInteracaoConcluida.parentElement;
+
+    opai.prepend(aCaixaDaLista);
+
+    Hlog("aCaixaDaListaDisponivel adicionado");
+    return 0;
+  }
+
+  function contagemParaClick() {
+    if (variavelLista.contagemClick > 30) {
+      atualizarOsClicks();
+      variavelLista.contagemClick = 0;
+    } else {
+      variavelLista.contagemClick++;
+    }
+  }
+
+  function atualizaLinhas(
+    id,
+    status,
+    tempoInicio,
+    tempoFim,
+    aCaixaDaListaDisponivel,
+  ) {
+    const agora = dataHoraFormat();
+
+    const itemlinhaExiste = document.getElementById("linha-" + id);
+
+    const ignorarAgente = status == "ig";
+
+    if (!itemlinhaExiste) {
+      if (ignorarAgente) return;
+
+      const itemLinha = addLinhas(id, dadosFilaAtendimentos[id].agente);
+
+      if (aCaixaDaListaDisponivel) {
+        aCaixaDaListaDisponivel.append(itemLinha);
+        atualizarOsClicks();
+        Hlog("Linha nao existe, criada");
+      } else {
+        aCaixaDaLista.append(itemLinha);
+        Hlog("lista nao existe, criada");
+      }
+
+      return;
+    } else {
+      if (ignorarAgente) {
+        itemlinhaExiste.remove();
+        return;
+      }
+    }
+    const itemStatus = document.getElementById("status-" + id);
+
+    const aCor =
+      status == "-Atendendo-"
+        ? Ccor.atendendo
+        : status == "-Ausente-"
+          ? Ccor.ausente
+          : "";
+
+    if (
+      itemStatus.textContent != status ||
+      itemlinhaExiste.style.background != aCor
+    ) {
+      itemStatus.textContent = oNovoStatus;
+
+      itemlinhaExiste.style.background = aCor;
+    }
+
+    const itemAtendendo = document.getElementById("atendendo-" + id);
+
+    itemAtendendo.textContent =
+      itemAtendendo && tempoInicio
+        ? `- ${tempoEncurtado(
+            exibirAHora(agora, 0, converterTimestamp(tempoInicio)).hora,
+          )} -`
+        : "";
+
+    const itemDisponivel = document.getElementById("disponivel-" + id);
+
+    itemDisponivel.textContent = tempoFim
+      ? tempoEncurtado(
+          exibirAHora(
+            tempoInicio ? converterTimestamp(tempoInicio) : agora,
+            0,
+            converterTimestamp(tempoFim),
+          ).hora,
+        )
+      : "";
+  }
+
+  function seIgnora(id, tempoInicio, tempoFim, oStatus) {
+    let oRetorno = 0;
+    if (oStatus == "ig") {
+      oRetorno = 1;
+    } else if (oStatus == "-Ausente-") {
+      const oAusente = dadosFilaAtendimentos[id]?.ausente ?? 0;
+
+      const tempoDultimaLigacao = oAusente
+        ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
+        : 0;
+
+      const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
+
+      const maisDQ =
+        (!tempoInicio && tempoDultimaLigacao > tempoQuarentaMinuto) ||
+        (!tempoFim && !tempoInicio);
+
+      if (
+        maisDQ ||
+        !estadoAnterior[id] ||
+        estadoAnterior[id].data != oAusente.data ||
+        estadoAnterior[id].hora != oAusente.hora
+      ) {
+        estadoAnterior[id] = oAusente;
+        dadosFilaAtendimentos[id].status = "ig";
+        oRetorno = 1;
+      }
+    }
+    return oRetorno;
+  }
+
   function colocarListaDeDisponibilidade() {
+    const aCaixaDaListaDisponivel = addCaixaDaListaDisponivel();
+
+    if (!aCaixaDaListaDisponivel) return;
+
+    contagemParaClick();
+
+    const nAtendimento = Object.keys(dadosFilaAtendimentos).length;
+
+    if (nAtendimento > 0) {
+      let oUltimo = nAtendimento;
+      let mudouStatus = 0;
+      let reorganizou = 0;
+
+      let teveMudanca = 0;
+
+      Object.keys(dadosFilaAtendimentos).forEach((id) => {
+        /*let OutroteveMudanca =
+          JSON.stringify(dadosFilaAtendimentos[id]) !=
+          JSON.stringify(dadosFilaAtendimentosComparativo[id]);
+
+        if (OutroteveMudanca) {
+          teveMudanca = 1;
+          dadosFilaAtendimentosComparativo[id] = dadosFilaAtendimentos[id];
+        }*/
+
+        const agente = dadosFilaAtendimentos[id]?.agente ?? 0;
+
+        const tempoFim = dadosFilaAtendimentos[id]?.tempoFim ?? 0;
+
+        const tempoInicio = dadosFilaAtendimentos[id]?.tempoInicio ?? 0;
+
+        const oStatus = dadosFilaAtendimentos[id]?.status ?? 0;
+
+        const oseIgnora = seIgnora(id, tempoInicio, tempoFim, oStatus);
+
+        atualizaLinhas(
+          id,
+          status,
+          tempoInicio,
+          tempoFim,
+          aCaixaDaListaDisponivel,
+        );
+
+        if (oseIgnora) {
+        }
+
+        const atendendo = tempoInicio || oStatus == "-Atendendo-" ? 1 : 0;
+
+        const posicao = Array.from(aCaixaDaListaDisponivel.children).indexOf(
+          itemlinhaExiste,
+        );
+        dadosFilaAtendimentos[id].posicao = posicao;
+
+        const posicaoProxima = posicao + 1;
+
+        const posicaoAnterior = posicao - 1;
+
+        const qualTempo = tempoFim ?? tempoInicio ?? "---";
+
+        const tempoProximo = itemExibidos[posicaoProxima]?.tempo;
+
+        const posicaoProximaStatus = itemExibidos[posicaoProxima]?.status ?? 0;
+
+        if (qualTempo != "---" && tempoProximo > qualTempo) {
+          const IDPosicaoProxima = itemExibidos[posicaoProxima]?.id;
+
+          if (
+            !aCaixaDaListaDisponivel.children[posicaoProxima] ||
+            !aCaixaDaListaDisponivel.children[posicao]
+          )
+            return;
+
+          aCaixaDaListaDisponivel.insertBefore(
+            aCaixaDaListaDisponivel.children[posicaoProxima],
+            aCaixaDaListaDisponivel.children[posicao],
+          );
+          if (atendendo && posicaoProximaStatus == "-Ausente-") {
+            dadosFilaAtendimentos[IDPosicaoProxima].status = "---";
+            //dadosFilaAtendimentos[id].status
+          }
+          reorganizou = 1;
+        }
+
+        //Hlog("Item qualTempo:",qualTempo);
+        //Hlog("Item tempoProximo:",tempoProximo);
+
+        itemExibidos[posicao] = {
+          tempo: qualTempo,
+          status: oStatus,
+          id: id,
+        };
+
+        if (atendendo && posicao < oUltimo) {
+          oUltimo = posicao;
+        }
+
+        let oNovoStatus = oStatus;
+
+        if (variavelLista.reorganizou > 3) {
+          const novoAusente = posicao > variavelLista.ultimo;
+
+          const oStatuseAusente = oStatus == "-Ausente-";
+
+          oNovoStatus = variavelLista.Atendendo
+            ? atendendo
+              ? "-Atendendo-"
+              : novoAusente
+                ? "-Ausente-"
+                : oStatus
+            : oStatus;
+
+          //Hlog(`oNovoStatus: ${oNovoStatus}`);
+
+          if (oNovoStatus == "-Ausente-") {
+            if (oStatus != "-Ausente-" || !oAusente) {
+              dadosFilaAtendimentos[id].ausente = agora;
+              mudouStatus = 1;
+            }
+
+            if (posicaoProximaStatus == "---" && !variavelLista.Atendendo) {
+              //oNovoStatus = "---";
+            }
+          }
+
+          if (oStatus != oNovoStatus) {
+            dadosFilaAtendimentos[id].status = oNovoStatus;
+
+            mudouStatus = 1;
+          }
+        }
+      });
+
+      if (mudouStatus)
+        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+
+      variavelLista.ultimo = oUltimo;
+      //variavelLista.reorganizou = reorganizou;
+
+      if (reorganizou) {
+        variavelLista.reorganizou = 0;
+      } else if (variavelLista.reorganizou < 4) {
+        variavelLista.reorganizou++;
+      }
+      /*Hlog(
+        `variavelLista.reorganizou: ${variavelLista.reorganizou} / reorganizou: ${reorganizou}`,
+      );*/
+    }
+  }
+
+  /*function colocarListaDeDisponibilidade() {
     const aCaixaDaListaDisponivel = document.getElementById(
       "aCaixaDaListaDisponivel",
     );
@@ -5154,11 +5491,9 @@
       } else if (variavelLista.reorganizou < 4) {
         variavelLista.reorganizou++;
       }
-      /*Hlog(
-        `variavelLista.reorganizou: ${variavelLista.reorganizou} / reorganizou: ${reorganizou}`,
-      );*/
+      
     }
-  }
+  }*/
 
   // fim da lista de disponibilidade
 })();
