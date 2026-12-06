@@ -4956,23 +4956,17 @@
     }
   }
 
-  function atualizaLinhas(
-    id,
-    status,
-    tempoInicio,
-    tempoFim,
-    aCaixaDaListaDisponivel,
-  ) {
+  function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
     const agora = dataHoraFormat();
 
-    const itemlinhaExiste = document.getElementById("linha-" + id);
+    const itemlinhaExiste = document.getElementById("linha-" + dados.id);
 
-    const ignorarAgente = status == "ig";
+    const ignorarAgente = dados.status == "ig";
 
     if (!itemlinhaExiste) {
       if (ignorarAgente) return;
 
-      const itemLinha = addLinhas(id, dadosFilaAtendimentos[id].agente);
+      const itemLinha = addLinhas(dados.id, dados.agente);
 
       if (aCaixaDaListaDisponivel) {
         aCaixaDaListaDisponivel.append(itemLinha);
@@ -4990,7 +4984,29 @@
         return;
       }
     }
-    const itemStatus = document.getElementById("status-" + id);
+
+    const posicao = Array.from(aCaixaDaListaDisponivel.children).indexOf(
+      itemlinhaExiste,
+    );
+    if (dados.posicao != posicao) {
+      // dadosFilaAtendimentos[id].posicao
+
+      if (
+        aCaixaDaListaDisponivel.children[dados.posicao] &&
+        aCaixaDaListaDisponivel.children[posicao]
+      ) {
+        aCaixaDaListaDisponivel.insertBefore(
+          aCaixaDaListaDisponivel.children[
+            dados.posicao > posicao ? posicao : dados.posicao
+          ],
+          aCaixaDaListaDisponivel.children[
+            dados.posicao > posicao ? dados.posicao : posicao
+          ],
+        );
+      }
+    }
+
+    const itemStatus = document.getElementById("status-" + dados.id);
 
     const aCor =
       status == "-Atendendo-"
@@ -5008,34 +5024,34 @@
       itemlinhaExiste.style.background = aCor;
     }
 
-    const itemAtendendo = document.getElementById("atendendo-" + id);
+    const itemAtendendo = document.getElementById("atendendo-" + dados.id);
 
     itemAtendendo.textContent =
-      itemAtendendo && tempoInicio
+      itemAtendendo && dados.tempoInicio
         ? `- ${tempoEncurtado(
-            exibirAHora(agora, 0, converterTimestamp(tempoInicio)).hora,
+            exibirAHora(agora, 0, converterTimestamp(dados.tempoInicio)).hora,
           )} -`
         : "";
 
-    const itemDisponivel = document.getElementById("disponivel-" + id);
+    const itemDisponivel = document.getElementById("disponivel-" + dados.id);
 
-    itemDisponivel.textContent = tempoFim
+    itemDisponivel.textContent = dados.tempoFim
       ? tempoEncurtado(
           exibirAHora(
-            tempoInicio ? converterTimestamp(tempoInicio) : agora,
+            dados.tempoInicio ? converterTimestamp(dados.tempoInicio) : agora,
             0,
-            converterTimestamp(tempoFim),
+            converterTimestamp(dados.tempoFim),
           ).hora,
         )
       : "";
   }
 
-  function seIgnora(id, tempoInicio, tempoFim, oStatus) {
+  function seIgnora(dados) {
     let oRetorno = 0;
-    if (oStatus == "ig") {
+    if (dados.status == "ig") {
       oRetorno = 1;
-    } else if (oStatus == "-Ausente-") {
-      const oAusente = dadosFilaAtendimentos[id]?.ausente ?? 0;
+    } else if (dados.status == "-Ausente-") {
+      const oAusente = dados.ausente ?? 0;
 
       const tempoDultimaLigacao = oAusente
         ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
@@ -5044,22 +5060,24 @@
       const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
 
       const maisDQ =
-        (!tempoInicio && tempoDultimaLigacao > tempoQuarentaMinuto) ||
-        (!tempoFim && !tempoInicio);
+        (!dados.tempoInicio && tempoDultimaLigacao > tempoQuarentaMinuto) ||
+        (!dados.tempoFim && !dados.tempoInicio);
 
       if (
         maisDQ ||
-        !estadoAnterior[id] ||
-        estadoAnterior[id].data != oAusente.data ||
-        estadoAnterior[id].hora != oAusente.hora
+        !estadoAnterior[dados.id] ||
+        estadoAnterior[dados.id].data != oAusente.data ||
+        estadoAnterior[dados.id].hora != oAusente.hora
       ) {
-        estadoAnterior[id] = oAusente;
-        dadosFilaAtendimentos[id].status = "ig";
+        estadoAnterior[dados.id] = oAusente;
+        dadosFilaAtendimentos[dados.id].status = "ig";
         oRetorno = 1;
       }
     }
     return oRetorno;
   }
+
+  let itemAnterior = 0;
 
   function colocarListaDeDisponibilidade() {
     const aCaixaDaListaDisponivel = addCaixaDaListaDisponivel();
@@ -5076,6 +5094,7 @@
       let reorganizou = 0;
 
       let teveMudanca = 0;
+      let aContagem = 0;
 
       Object.keys(dadosFilaAtendimentos).forEach((id) => {
         /*let OutroteveMudanca =
@@ -5087,63 +5106,65 @@
           dadosFilaAtendimentosComparativo[id] = dadosFilaAtendimentos[id];
         }*/
 
-        const agente = dadosFilaAtendimentos[id]?.agente ?? 0;
+        const dados = dadosFilaAtendimentos[id];
 
-        const tempoFim = dadosFilaAtendimentos[id]?.tempoFim ?? 0;
+        const verificarPosicao = dados?.posicao ?? "---";
 
-        const tempoInicio = dadosFilaAtendimentos[id]?.tempoInicio ?? 0;
+        const posicaoSalva =
+          verificarPosicao == "---" ? aContagem : verificarPosicao;
 
-        const oStatus = dadosFilaAtendimentos[id]?.status ?? 0;
+        const tempoFim = dados?.tempoFim ?? 0;
 
-        const oseIgnora = seIgnora(id, tempoInicio, tempoFim, oStatus);
+        const tempoInicio = dados?.tempoInicio ?? 0;
 
-        atualizaLinhas(
-          id,
-          status,
-          tempoInicio,
-          tempoFim,
-          aCaixaDaListaDisponivel,
-        );
-
-        if (oseIgnora) {
-        }
-
-        const atendendo = tempoInicio || oStatus == "-Atendendo-" ? 1 : 0;
-
-        const posicao = Array.from(aCaixaDaListaDisponivel.children).indexOf(
-          itemlinhaExiste,
-        );
-        dadosFilaAtendimentos[id].posicao = posicao;
-
-        const posicaoProxima = posicao + 1;
-
-        const posicaoAnterior = posicao - 1;
+        const agente = dados?.agente ?? 0;
 
         const qualTempo = tempoFim ?? tempoInicio ?? "---";
 
-        const tempoProximo = itemExibidos[posicaoProxima]?.tempo;
+        const qualTempoAnterior =
+          itemAnterior.tempoFim ?? itemAnterior.tempoInicio ?? "---";
 
-        const posicaoProximaStatus = itemExibidos[posicaoProxima]?.status ?? 0;
+        if (verificarPosicao == "---") {
+          dadosFilaAtendimentos[id].posicao = aContagem;
+        }
+        aContagem++;
 
-        if (qualTempo != "---" && tempoProximo > qualTempo) {
-          const IDPosicaoProxima = itemExibidos[posicaoProxima]?.id;
+        if (
+          itemAnterior &&
+          qualTempo > qualTempoAnterior &&
+          posicaoSalva > itemAnterior.posicao
+        ) {
+          dadosFilaAtendimentos[id].posicao = itemAnterior.posicao;
+          dadosFilaAtendimentos[itemAnterior.id].posicao = posicaoSalva;
 
-          if (
-            !aCaixaDaListaDisponivel.children[posicaoProxima] ||
-            !aCaixaDaListaDisponivel.children[posicao]
-          )
-            return;
-
-          aCaixaDaListaDisponivel.insertBefore(
-            aCaixaDaListaDisponivel.children[posicaoProxima],
-            aCaixaDaListaDisponivel.children[posicao],
+          Hlog(
+            "Nova posicao: ",
+            itemAnterior.agente,
+            " / ",
+            posicaoSalva,
+            " & ",
+            agente,
+            " / ",
+            itemAnterior.posicao,
           );
-          if (atendendo && posicaoProximaStatus == "-Ausente-") {
-            dadosFilaAtendimentos[IDPosicaoProxima].status = "---";
-            //dadosFilaAtendimentos[id].status
-          }
           reorganizou = 1;
         }
+
+        if (tempoInicio && posicaoSalva < oUltimo) {
+          oUltimo = posicao;
+        }
+
+        itemAnterior = dados;
+
+        const oStatus = dados?.status ?? 0;
+
+        //const oseIgnora = seIgnora(id, tempoInicio, tempoFim, oStatus);
+
+        atualizaLinhas(dados, aCaixaDaListaDisponivel);
+
+       
+
+
 
         //Hlog("Item qualTempo:",qualTempo);
         //Hlog("Item tempoProximo:",tempoProximo);
@@ -5153,10 +5174,6 @@
           status: oStatus,
           id: id,
         };
-
-        if (atendendo && posicao < oUltimo) {
-          oUltimo = posicao;
-        }
 
         let oNovoStatus = oStatus;
 
