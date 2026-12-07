@@ -4786,9 +4786,7 @@
             id: atendimento.engagementId,
             agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
             status: "-Atendendo-",
-            tempoFim: dadosFilaAtendimentos[agentId]?.tempoFim ?? null,
             tempoInicio: atendimento.startTime,
-            ausente: null,
           };
           ignorarAgentes.push(agentId);
         });
@@ -4830,12 +4828,12 @@
       if (!dadosFilaAtendimentos) dadosFilaAtendimentos = {};
 
       dadosFilaAtendimentos[oIdAgente] = {
-        id: atendimento.engagementId,
+        idligacao: atendimento.engagementId,
+        idAgente: oIdAgente,
         agente: oAgente,
         status: dadosFilaAtendimentos[oIdAgente]?.status ?? null,
         tempoFim: atendimento.endTime,
         tempoInicio: dadosFilaAtendimentos[oIdAgente]?.tempoInicio ?? null,
-        posicao: dadosFilaAtendimentos[oIdAgente]?.posicao ?? null,
       };
 
       agenteAdicionado.push(oIdAgente);
@@ -4960,7 +4958,7 @@
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
     const agora = dataHoraFormat();
 
-    const itemlinhaExiste = document.getElementById("linha-" + dados.id);
+    const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
 
     const ignorarAgente =
       dados.status == "ig" || (!dados.tempoInicio && !dados.tempoFim);
@@ -4968,11 +4966,11 @@
     if (!itemlinhaExiste) {
       if (ignorarAgente) return;
 
-      const itemLinha = addLinhas(dados.id, dados.agente);
+      const itemLinha = addLinhas(dados.idAgente, dados.agente);
 
       if (aCaixaDaListaDisponivel) {
         aCaixaDaListaDisponivel.append(itemLinha);
-        atualizarOsClicks();
+        //atualizarOsClicks();
         Hlog("Linha nao existe, criada");
       } else {
         aCaixaDaLista.append(itemLinha);
@@ -4991,7 +4989,16 @@
       itemlinhaExiste,
     );
 
-    if (dados.posicao == "---") dadosFilaAtendimentos[id].posicao = posicao;
+    if (dados.posicao != posicao) {
+      //dados.posicao = posicao;
+      /*Hlog("dados.id: ", dados.id);
+      Hlog(
+        "dadosFilaAtendimentos[dados.idAgente]: ",
+        JSON.stringify(dadosFilaAtendimentos[dados.id]),
+      );*/
+      if (dadosFilaAtendimentos[dados.idAgente])
+        dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+    }
 
     if (dados.posicao != "---" && dados.posicao != posicao) {
       // dadosFilaAtendimentos[id].posicao
@@ -5019,7 +5026,7 @@
       }
     }
 
-    const itemStatus = document.getElementById("status-" + dados.id);
+    const itemStatus = document.getElementById("status-" + dados.idAgente);
 
     const aCor =
       dados.status == "-Atendendo-"
@@ -5037,7 +5044,9 @@
       itemlinhaExiste.style.background = aCor;
     }
 
-    const itemAtendendo = document.getElementById("atendendo-" + dados.id);
+    const itemAtendendo = document.getElementById(
+      "atendendo-" + dados.idAgente,
+    );
 
     itemAtendendo.textContent =
       itemAtendendo && dados.tempoInicio
@@ -5046,7 +5055,9 @@
           )} -`
         : "";
 
-    const itemDisponivel = document.getElementById("disponivel-" + dados.id);
+    const itemDisponivel = document.getElementById(
+      "disponivel-" + dados.idAgente,
+    );
 
     itemDisponivel.textContent = dados.tempoFim
       ? tempoEncurtado(
@@ -5080,12 +5091,12 @@
 
       if (
         maisDQ ||
-        !estadoAnterior[dados.id] ||
-        estadoAnterior[dados.id].data != oAusente.data ||
-        estadoAnterior[dados.id].hora != oAusente.hora
+        !estadoAnterior[dados.idAgente] ||
+        estadoAnterior[dados.idAgente].data != oAusente.data ||
+        estadoAnterior[dados.idAgente].hora != oAusente.hora
       ) {
-        estadoAnterior[dados.id] = oAusente;
-        dadosFilaAtendimentos[dados.id].status = "ig";
+        estadoAnterior[dados.idAgente] = oAusente;
+        dadosFilaAtendimentos[dados.idAgente].status = "ig";
         oRetorno = 1;
       }
     }
