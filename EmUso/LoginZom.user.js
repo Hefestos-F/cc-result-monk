@@ -4772,35 +4772,36 @@
   }
 
   function listarAgentesAtendendo(data) {
-    if (!data) return;
+    if (!data?.result?.records) return;
 
     const listaAtendimentos = data.result.records;
+    const idsAtendendoAgora = new Set();
 
+    // 1. Atualiza ou cria quem está atendendo agora (apenas 1 loop)
+    listaAtendimentos.forEach((atendimento) => {
+      const agentId = atendimento.agents[0].agentId;
+      idsAtendendoAgora.add(agentId);
+
+      dadosFilaAtendimentos[agentId] = {
+        ...dadosFilaAtendimentos[agentId],
+        idligacao: atendimento.engagementId,
+        idAgente: agentId,
+        agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
+        status: "-Atendendo-",
+        tempoInicio: atendimento.startTime,
+      };
+    });
+
+    // 2. Limpa apenas quem estava atendendo e não está mais
     Object.keys(dadosFilaAtendimentos).forEach((id) => {
-      const ignorarAgentes = [];
-      if (listaAtendimentos.length > 0) {
-        listaAtendimentos.forEach((atendimento) => {
-          const agentId = atendimento.agents[0].agentId;
-
-          dadosFilaAtendimentos[agentId] = {
-            id: atendimento.engagementId,
-            agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
-            status: "-Atendendo-",
-            tempoInicio: atendimento.startTime,
-          };
-          ignorarAgentes.push(agentId);
-        });
-      }
-
       if (
-        !ignorarAgentes.includes(id) &&
+        !idsAtendendoAgora.has(id) &&
         (dadosFilaAtendimentos[id].tempoInicio ||
-          dadosFilaAtendimentos[id].status == "-Atendendo-")
+          dadosFilaAtendimentos[id].status === "-Atendendo-")
       ) {
         dadosFilaAtendimentos[id].status = "---";
         dadosFilaAtendimentos[id].tempoInicio = null;
         dadosFilaAtendimentos[id].ausente = null;
-        dadosFilaAtendimentos[id].tempoFim = null;
         atualizarOsClicks();
       }
     });
@@ -4809,13 +4810,13 @@
   }
 
   function listarTempoDisponivelDoAgente(data) {
-    const listaAtendimentos = data.result.list;
+    if (!data?.result?.list?.length) return;
 
-    if (!listaAtendimentos.length > 0 || !data) return;
-
-    const novaLista = listaAtendimentos.sort((x, y) => y.endTime - x.endTime);
-
-    const agenteAdicionado = [];
+    // [...lista] evita mutar o array original ao usar .sort()
+    const novaLista = [...data.result.list].sort(
+      (x, y) => y.endTime - x.endTime,
+    );
+    const agenteAdicionado = new Set();
 
     novaLista.forEach((atendimento) => {
       const oAgente = nomeDoAgenteLimpo(
@@ -4823,20 +4824,17 @@
       );
       const oIdAgente = atendimento.agentIds[atendimento.agentIds.length - 1];
 
-      if (agenteAdicionado.includes(oIdAgente)) return;
-
-      if (!dadosFilaAtendimentos) dadosFilaAtendimentos = {};
+      if (agenteAdicionado.has(oIdAgente)) return;
 
       dadosFilaAtendimentos[oIdAgente] = {
+        ...dadosFilaAtendimentos[oIdAgente],
         idligacao: atendimento.engagementId,
         idAgente: oIdAgente,
         agente: oAgente,
-        status: dadosFilaAtendimentos[oIdAgente]?.status ?? null,
         tempoFim: atendimento.endTime,
-        tempoInicio: dadosFilaAtendimentos[oIdAgente]?.tempoInicio ?? null,
       };
 
-      agenteAdicionado.push(oIdAgente);
+      agenteAdicionado.add(oIdAgente);
     });
   }
 
@@ -4918,6 +4916,15 @@
       return aCaixaDaListaDisponivel;
     }
 
+    const abaInteracaoConcluida = document.getElementById("pane-active");
+
+    if (!abaInteracaoConcluida) {
+      //Hlog("pane-active nao encontrado");
+      return 0;
+    }
+
+    const opai = abaInteracaoConcluida.parentElement;
+
     // Hlog("aCaixaDaListaDisponivel nao encontrado");
 
     const aCaixaDaLista = criarDiv();
@@ -4930,15 +4937,6 @@
         align-items: center;
         margin-bottom: 10px;
       `;
-
-    const abaInteracaoConcluida = document.getElementById("pane-active");
-
-    if (!abaInteracaoConcluida) {
-      //Hlog("pane-active nao encontrado");
-      return 0;
-    }
-
-    const opai = abaInteracaoConcluida.parentElement;
 
     opai.prepend(aCaixaDaLista);
 
@@ -4989,18 +4987,18 @@
       itemlinhaExiste,
     );
 
-    if (dados.posicao != posicao) {
+    if (!dados.posicao && dados.posicao !== 0) {
       //dados.posicao = posicao;
       /*Hlog("dados.id: ", dados.id);
       Hlog(
         "dadosFilaAtendimentos[dados.idAgente]: ",
         JSON.stringify(dadosFilaAtendimentos[dados.id]),
       );*/
-      if (dadosFilaAtendimentos[dados.idAgente])
-        dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
-    }
+      Hlog("dados.posicao: ", dados.posicao);
+      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+    } else
 
-    if (dados.posicao != "---" && dados.posicao != posicao) {
+    if (dados.posicao != posicao) {
       // dadosFilaAtendimentos[id].posicao
 
       //itemlinhaExiste.remove();
@@ -5123,15 +5121,6 @@
       let aContagem = 0;
 
       Object.keys(dadosFilaAtendimentos).forEach((id) => {
-        /*let OutroteveMudanca =
-          JSON.stringify(dadosFilaAtendimentos[id]) !=
-          JSON.stringify(dadosFilaAtendimentosComparativo[id]);
-
-        if (OutroteveMudanca) {
-          teveMudanca = 1;
-          dadosFilaAtendimentosComparativo[id] = dadosFilaAtendimentos[id];
-        }*/
-
         const agora = dataHoraFormat();
 
         const dados = dadosFilaAtendimentos[id];
@@ -5163,7 +5152,9 @@
 
           const agenteInter = dadosInter?.agente ?? 0;
 
-          if (
+          if (posicaoSalva == posicaoSalvaInter) {
+            dadosFilaAtendimentos[id].posicao = null;
+          } else if (
             qualTempo != "---" &&
             qualTempoInter != "---" &&
             posicaoSalva != "---" &&
@@ -5171,17 +5162,17 @@
             qualTempo > qualTempoInter &&
             posicaoSalva > posicaoSalvaInter
           ) {
-            dadosFilaAtendimentos[id].posicao = posicaoSalvaInter;
-            dadosFilaAtendimentos[idInter].posicao = posicaoSalva;
+            //dadosFilaAtendimentos[id].posicao = posicaoSalvaInter;
+            //dadosFilaAtendimentos[idInter].posicao = posicaoSalva;
 
             Hlog(
               "Inter Nova posicao: ",
               agente,
-              " / ",
+              ": ",
               posicaoSalvaInter,
-              " & ",
-              agenteInter,
               " / ",
+              agenteInter,
+              ": ",
               posicaoSalva,
             );
           }
