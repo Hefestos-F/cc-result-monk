@@ -4987,31 +4987,22 @@
       itemlinhaExiste,
     );
 
-    if (!dados.posicao && dados.posicao !== 0) {
-      //dados.posicao = posicao;
-      /*Hlog("dados.id: ", dados.id);
-      Hlog(
-        "dadosFilaAtendimentos[dados.idAgente]: ",
-        JSON.stringify(dadosFilaAtendimentos[dados.id]),
-      );*/
-      Hlog("dados.posicao: ", dados.posicao);
-      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
-    } else
-
     if (dados.posicao != posicao) {
-      // dadosFilaAtendimentos[id].posicao
+      Hlog("dados.posicao: ", dados.posicao);
+
+      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
 
       //itemlinhaExiste.remove();
       if (
-        aCaixaDaListaDisponivel.children[dados.posicao] &&
+        dados.posicaoNova != posicao &&
+        aCaixaDaListaDisponivel.children[dados.posicaoNova] &&
         aCaixaDaListaDisponivel.children[posicao]
       ) {
-        /*aCaixaDaListaDisponivel.insertBefore(
-          aCaixaDaListaDisponivel.children[
-            dados.posicao == 0 ? posicao : dados.posicao - 1
-          ],
-          aCaixaDaListaDisponivel.children[dados.posicao == 0 ? 1 : posicao],
-        );*/
+        aCaixaDaListaDisponivel.insertBefore(
+          aCaixaDaListaDisponivel.children[posicao],
+          aCaixaDaListaDisponivel.children[dados.posicaoNova],
+        );
+        Hlog("Reorgazado chamado");
         /*Hlog(
           "correta: ",
           dados.posicao,
@@ -5101,8 +5092,6 @@
     return oRetorno;
   }
 
-  let itemAnterior = 0;
-
   function ListaDeDisponibilidade() {
     const aCaixaDaListaDisponivel = addCaixaDaListaDisponivel();
 
@@ -5125,7 +5114,7 @@
 
         const dados = dadosFilaAtendimentos[id];
 
-        const posicaoSalva = dados?.posicao ?? "---";
+        const posicaoSalva = dados?.posicao ?? null;
 
         const tempoFim = dados?.tempoFim ?? 0;
 
@@ -5133,9 +5122,11 @@
 
         const agente = dados?.agente ?? 0;
 
-        const qualTempo = tempoFim ?? tempoInicio ?? "---";
+        const qualTempo = tempoFim ?? tempoInicio ?? null;
 
         const oAusente = dados?.ausente ?? 0;
+
+        const posicaoNova = dados?.posicaoNova ?? null;
 
         Object.keys(dadosFilaAtendimentos).forEach((idInter) => {
           if (idInter == id) return;
@@ -5146,35 +5137,41 @@
 
           const tempoInicioInter = dadosInter?.tempoInicio ?? 0;
 
-          const qualTempoInter = tempoFimInter ?? tempoInicioInter ?? "---";
+          const qualTempoInter = tempoFimInter ?? tempoInicioInter ?? null;
 
-          const posicaoSalvaInter = dadosInter?.posicao ?? "---";
+          const posicaoSalvaInter = dadosInter?.posicao ?? null;
 
           const agenteInter = dadosInter?.agente ?? 0;
 
-          if (posicaoSalva == posicaoSalvaInter) {
-            dadosFilaAtendimentos[id].posicao = null;
-          } else if (
-            qualTempo != "---" &&
-            qualTempoInter != "---" &&
-            posicaoSalva != "---" &&
-            posicaoSalvaInter != "---" &&
-            qualTempo > qualTempoInter &&
-            posicaoSalva > posicaoSalvaInter
+          if (
+            qualTempo &&
+            qualTempoInter &&
+            (posicaoSalva || posicaoSalva == 0) &&
+            (posicaoSalvaInter || posicaoSalvaInter == 0)
           ) {
-            //dadosFilaAtendimentos[id].posicao = posicaoSalvaInter;
-            //dadosFilaAtendimentos[idInter].posicao = posicaoSalva;
+            if (
+              qualTempo > qualTempoInter &&
+              posicaoSalva > posicaoSalvaInter
+            ) {
+              if (
+                (!posicaoNova && posicaoNova != 0) ||
+                posicaoNova != posicaoSalvaInter
+              )
+                dadosFilaAtendimentos[id].posicaoNova = posicaoSalvaInter;
 
-            Hlog(
-              "Inter Nova posicao: ",
-              agente,
-              ": ",
-              posicaoSalvaInter,
-              " / ",
-              agenteInter,
-              ": ",
-              posicaoSalva,
-            );
+              //dadosFilaAtendimentos[idInter].posicao = posicaoSalva;
+
+              Hlog(
+                "Inter posicaoNova: ",
+                agente,
+                ": ",
+                posicaoSalvaInter,
+                " / ",
+                "posicaoNova salva",
+                ": ",
+                posicaoNova,
+              );
+            }
           }
         });
 
