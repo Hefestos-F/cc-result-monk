@@ -4987,23 +4987,22 @@
       itemlinhaExiste,
     );
 
-    if (dados.posicao != posicao) {
-      Hlog("dados.posicao: ", dados.posicao);
-
+    if ((posicao || posicao == 0) && dados.posicao != posicao) {
       dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+      Hlog("Posição atual atualizada: ", dados.agente);
+    }
 
-      //itemlinhaExiste.remove();
-      if (
-        dados.posicaoNova != posicao &&
-        aCaixaDaListaDisponivel.children[dados.posicaoNova] &&
-        aCaixaDaListaDisponivel.children[posicao]
-      ) {
-        aCaixaDaListaDisponivel.insertBefore(
-          aCaixaDaListaDisponivel.children[posicao],
-          aCaixaDaListaDisponivel.children[dados.posicaoNova],
-        );
-        Hlog("Reorgazado chamado");
-        /*Hlog(
+    if (
+      dados.posicaoNova != posicao &&
+      aCaixaDaListaDisponivel.children[dados.posicaoNova] &&
+      aCaixaDaListaDisponivel.children[posicao]
+    ) {
+      aCaixaDaListaDisponivel.insertBefore(
+        aCaixaDaListaDisponivel.children[posicao],
+        aCaixaDaListaDisponivel.children[dados.posicaoNova],
+      ); /*
+      //Hlog("Reorgazado chamado");
+      /*Hlog(
           "correta: ",
           dados.posicao,
           " / ",
@@ -5012,18 +5011,39 @@
           " / ",
           dados.agente,
         );*/
+    }
+    const atendendo = dados.tempoInicio ? 1 : 0;
+    if (variavelLista.reorganizou > 3) {
+      const novoAusente = posicao > variavelLista.ultimo;
+
+      const oStatuseAusente = dados.status == "-Ausente-";
+
+      const oNovoStatus = variavelLista.Atendendo
+        ? atendendo
+          ? "-Atendendo-"
+          : novoAusente
+            ? "-Ausente-"
+            : dados.status
+        : dados.status;
+
+      if (oNovoStatus == "-Ausente-") {
+        if (dados.status != "-Ausente-" || !oAusente) {
+          dadosFilaAtendimentos[dados.idAgente].ausente = agora;
+        }
+      }
+
+      if (dados.status != oNovoStatus) {
+        dadosFilaAtendimentos[dados.idAgente].status = oNovoStatus;
       }
     }
 
+    const aCor = atendendo
+      ? Ccor.atendendo
+      : dados.status == "-Ausente-"
+        ? Ccor.ausente
+        : "";
+
     const itemStatus = document.getElementById("status-" + dados.idAgente);
-
-    const aCor =
-      dados.status == "-Atendendo-"
-        ? Ccor.atendendo
-        : dados.status == "-Ausente-"
-          ? Ccor.ausente
-          : "";
-
     if (
       itemStatus.textContent != dados.status ||
       itemlinhaExiste.style.background != aCor
@@ -5055,9 +5075,7 @@
             0,
             converterTimestamp(dados.tempoFim),
           ).hora,
-        ) +
-        " " +
-        dados.posicao
+        )
       : "";
   }
 
@@ -5066,6 +5084,7 @@
     if (dados.status == "ig") {
       oRetorno = 1;
     } else if (dados.status == "-Ausente-") {
+      const agora = dataHoraFormat();
       const oAusente = dados.ausente ?? 0;
 
       const tempoDultimaLigacao = oAusente
@@ -5102,135 +5121,56 @@
     const nAtendimento = Object.keys(dadosFilaAtendimentos).length;
 
     if (nAtendimento > 0) {
-      let oUltimo = nAtendimento;
-      let mudouStatus = 0;
+      const novalista = [];
+      let oUltimoAtendendo = nAtendimento;
       let reorganizou = 0;
+      Object.keys(dadosFilaAtendimentos).forEach((idAgente) => {
+        const dados = dadosFilaAtendimentos[idAgente];
 
-      let teveMudanca = 0;
-      let aContagem = 0;
-
-      Object.keys(dadosFilaAtendimentos).forEach((id) => {
-        const agora = dataHoraFormat();
-
-        const dados = dadosFilaAtendimentos[id];
-
-        const posicaoSalva = dados?.posicao ?? null;
-
-        const tempoFim = dados?.tempoFim ?? 0;
-
-        const tempoInicio = dados?.tempoInicio ?? 0;
-
-        const agente = dados?.agente ?? 0;
-
-        const qualTempo = tempoFim ?? tempoInicio ?? null;
-
-        const oAusente = dados?.ausente ?? 0;
-
-        const posicaoNova = dados?.posicaoNova ?? null;
-
-        Object.keys(dadosFilaAtendimentos).forEach((idInter) => {
-          if (idInter == id) return;
-
-          const dadosInter = dadosFilaAtendimentos[idInter];
-
-          const tempoFimInter = dadosInter?.tempoFim ?? 0;
-
-          const tempoInicioInter = dadosInter?.tempoInicio ?? 0;
-
-          const qualTempoInter = tempoFimInter ?? tempoInicioInter ?? null;
-
-          const posicaoSalvaInter = dadosInter?.posicao ?? null;
-
-          const agenteInter = dadosInter?.agente ?? 0;
-
-          if (
-            qualTempo &&
-            qualTempoInter &&
-            (posicaoSalva || posicaoSalva == 0) &&
-            (posicaoSalvaInter || posicaoSalvaInter == 0)
-          ) {
-            if (
-              qualTempo > qualTempoInter &&
-              posicaoSalva > posicaoSalvaInter
-            ) {
-              if (
-                (!posicaoNova && posicaoNova != 0) ||
-                posicaoNova != posicaoSalvaInter
-              )
-                dadosFilaAtendimentos[id].posicaoNova = posicaoSalvaInter;
-
-              //dadosFilaAtendimentos[idInter].posicao = posicaoSalva;
-
-              Hlog(
-                "Inter posicaoNova: ",
-                agente,
-                ": ",
-                posicaoSalvaInter,
-                " / ",
-                "posicaoNova salva",
-                ": ",
-                posicaoNova,
-              );
-            }
-          }
-        });
-
-        if (tempoInicio && posicaoSalva < oUltimo) {
-          oUltimo = posicaoSalva;
-        }
-
-        const oStatus = dados?.status ?? 0;
-
-        //const oseIgnora = seIgnora(id, tempoInicio, tempoFim, oStatus);
+        const aseIgnora = seIgnora(dados);
 
         atualizaLinhas(dados, aCaixaDaListaDisponivel);
 
-        let oNovoStatus = oStatus;
+        if (aseIgnora) return;
 
-        //if (variavelLista.reorganizou > 3) {
-        const novoAusente = posicaoSalva > variavelLista.ultimo;
+        const tempoFim = dados?.tempoFim ?? null;
+        const tempoInicio = dados?.tempoInicio ?? null;
+        const qualTempo = tempoFim ?? tempoInicio ?? null;
+        const oStatus = dados?.status ?? null;
 
-        const oStatuseAusente = oStatus == "-Ausente-";
+        if (oStatus == "-Atendendo-")
+          oUltimoAtendendo =
+            oUltimoAtendendo > index ? index : oUltimoAtendendo;
 
-        oNovoStatus = variavelLista.Atendendo
-          ? tempoInicio
-            ? "-Atendendo-"
-            : novoAusente
-              ? "-Ausente-"
-              : oStatus
-          : oStatus;
-
-        //Hlog(`oNovoStatus: ${oNovoStatus}`);
-
-        if (oNovoStatus == "-Ausente-") {
-          if (oStatus != "-Ausente-" || !oAusente) {
-            dadosFilaAtendimentos[id].ausente = agora;
-            mudouStatus = 1;
-          }
-        }
-
-        if (oStatus != oNovoStatus) {
-          dadosFilaAtendimentos[id].status = oNovoStatus;
-
-          mudouStatus = 1;
-        }
-        //}
+        novalista.push({ idAgente, qualTempo, dados });
       });
 
-      if (mudouStatus)
-        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+      novalista.sort((a, b) => b.qualTempo - a.qualTempo);
 
-      variavelLista.ultimo = oUltimo;
-      //variavelLista.reorganizou = reorganizou;
+      novalista.forEach((item, index) => {
+        const dados = dadosFilaAtendimentos[item.idAgente];
+
+        const posicaoNova = dados?.posicaoNova ?? null;
+
+        const agente = dados?.agente ?? null;
+
+        if ((posicaoNova || posicaoNova == 0) && posicaoNova != index) {
+          dadosFilaAtendimentos[item.idAgente].posicaoNova = index;
+
+          Hlog("posicaoNova: ", agente, "=", index);
+
+          AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+          reorganizou = 1;
+        }
+      });
+
+      variavelLista.ultimo = oUltimoAtendendo;
 
       if (reorganizou) {
         variavelLista.reorganizou = 0;
       } else if (variavelLista.reorganizou < 4) {
         variavelLista.reorganizou++;
       }
-      /*Hlog(
-        `variavelLista.reorganizou: ${variavelLista.reorganizou} / reorganizou: ${reorganizou}`,
-      );*/
     }
   }
 
