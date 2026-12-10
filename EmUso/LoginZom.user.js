@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.39
+// @version      0.0.0.40
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
