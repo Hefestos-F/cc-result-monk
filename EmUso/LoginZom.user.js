@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.42
+// @version      0.0.0.43
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -4819,10 +4819,6 @@
   function listarTempoDisponivelDoAgente(data) {
     if (!data?.result?.list?.length) return;
 
-    // [...lista] evita mutar o array original ao usar .sort()
-    const novaLista = [...data.result.list].sort(
-      (x, y) => y.endTime - x.endTime,
-    );
     const agenteAdicionado = new Set();
 
     novaLista.forEach((atendimento) => {
@@ -4969,14 +4965,13 @@
   let VerificacaoDados = 1;
 
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
-    if (!dadosFilaAtendimentos[dados.idAgente]) {
+    if (!dadosFilaAtendimentos[dados.idAgente].status) {
       if (VerificacaoDados) {
         aCaixaDaListaDisponivel.innerHTML = "Recarregue a Pagina!!!";
         dadosFilaAtendimentos = {};
         VerificacaoDados = 0;
         AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
       }
-
       return;
     }
 
