@@ -5032,7 +5032,7 @@
 
       const oStatuseAusente = dados.status == "-Ausente-";
 
-      const oNovoStatus = variavelLista.Atendendo
+      let oNovoStatus = variavelLista.Atendendo
         ? atendendo
           ? "-Atendendo-"
           : novoAusente
@@ -5041,6 +5041,9 @@
         : dados.status;
 
       if (oNovoStatus == "-Ausente-") {
+        if (variavelLista.Atendendo && !novoAusente) {
+          oNovoStatus = "---";
+        }
         if (dados.status != "-Ausente-" || !dados.ausente) {
           dadosFilaAtendimentos[dados.idAgente].ausente = agora;
         }
