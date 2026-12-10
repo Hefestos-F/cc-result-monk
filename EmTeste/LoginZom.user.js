@@ -4851,7 +4851,9 @@
 
     const agenteAdicionado = new Set();
 
-    novaLista.forEach((atendimento) => {
+    const listaAtendimentos = data.result.list;
+
+    listaAtendimentos.forEach((atendimento) => {
       const oAgente = nomeDoAgenteLimpo(
         atendimento.agentNames[atendimento.agentNames.length - 1],
       );
@@ -5166,7 +5168,7 @@
 
         atualizaLinhas(dados, aCaixaDaListaDisponivel);
 
-        //if (aseIgnora) return;
+        if (aseIgnora) return;
 
         const tempoFim = dados?.tempoFim ?? null;
         const tempoInicio = dados?.tempoInicio ?? null;

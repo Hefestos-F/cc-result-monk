@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.44
+// @version      0.0.0.45
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -4737,20 +4737,14 @@
   //
   //iniciar observacao de atendimento ativo e concluido
   function iniciarObservacao() {
-    // Evita instalar duas vezes
     if (window.__observacaoAtiva) {
       Hlog("⚠️ Interceptador já está ativo");
       return;
     }
 
     window.__observacaoAtiva = true;
-
-    // Salva os métodos originais
     window.__originalOpen = XMLHttpRequest.prototype.open;
     window.__originalSend = XMLHttpRequest.prototype.send;
-
-    window.completeEngagementPages = [];
-    window.activeEngagementResponses = [];
 
     XMLHttpRequest.prototype.open = function (method, url) {
       this._url = url;
@@ -4760,32 +4754,34 @@
 
     XMLHttpRequest.prototype.send = function (body) {
       this.addEventListener("load", () => {
-        const url = this._url || "";
+        // Garante que não processe nada se você já parou a observação
+        if (!window.__observacaoAtiva) return;
 
+        const url = this._url || "";
         const isCompleteEngagement = url.includes(
           "/analytics/historical/completeEngagement/report",
         );
-
         const isActiveEngagement = url.includes("/active/engagement/omni");
 
-        if (!isCompleteEngagement && !isActiveEngagement) {
+        if (!isCompleteEngagement && !isActiveEngagement) return;
+
+        let data;
+        try {
+          data = JSON.parse(this.responseText);
+        } catch (parseErr) {
+          Herror("❌ Resposta realmente não é JSON:", this.responseText);
           return;
         }
 
         try {
-          const data = JSON.parse(this.responseText);
-
           if (isCompleteEngagement) {
-            //Hlog("📋 COMPLETE ENGAGEMENT REPORT", data);
             listarTempoDisponivelDoAgente(data);
           }
-
           if (isActiveEngagement) {
-            //Hlog("🎧 ACTIVE ENGAGEMENT OMNI", data);
             listarAgentesAtendendo(data);
           }
-        } catch (err) {
-          Herror("❌ Resposta não é JSON", this.responseText);
+        } catch (execErr) {
+          Herror("❌ Erro ao processar os dados da API:", execErr);
         }
       });
 
@@ -4801,7 +4797,6 @@
       return;
     }
 
-    // Restaura os métodos originais
     XMLHttpRequest.prototype.open = window.__originalOpen;
     XMLHttpRequest.prototype.send = window.__originalSend;
 
@@ -4856,7 +4851,9 @@
 
     const agenteAdicionado = new Set();
 
-    novaLista.forEach((atendimento) => {
+    const listaAtendimentos = data.result.list;
+
+    listaAtendimentos.forEach((atendimento) => {
       const oAgente = nomeDoAgenteLimpo(
         atendimento.agentNames[atendimento.agentNames.length - 1],
       );
