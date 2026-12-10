@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.43
+// @version      0.0.0.44
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -221,6 +221,30 @@
 
   RecuperarTVariaveis();
 
+  /*
+  
+   const a = {
+      dvoSip4AoTyueLSsOw1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      },
+      dvoSipAoTyu5eLSsOw1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      },
+      dvoSipAoTyueLSsO6w1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      }
+    };
+  */
+
   /**
    * RecuperarTVariaveis - recupera as variáveis persistidas do indexedDB
    * - Tenta recuperar vários conjuntos de dados e registra erros quando ocorrerem
@@ -235,6 +259,17 @@
 
     try {
       dadosFilaAtendimentos = await RecDadosindexdb(ChaveFilaAtendimentos);
+
+      const primeiroComId = Object.values(dadosFilaAtendimentos).find((item) =>
+        Boolean(item.id),
+      );
+
+      if (primeiroComId) {
+        dadosFilaAtendimentos = {};
+        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+        console.log("Encontrado:", primeiroComId);
+      }
+
       Hodeb("Encontrados em dadosFilaAtendimentos:", dadosFilaAtendimentos);
     } catch (e) {
       Herror("Erro ao recuperar dadosFilaAtendimentos:", e);
@@ -4965,16 +5000,6 @@
   let VerificacaoDados = 1;
 
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
-    if (!dadosFilaAtendimentos[dados.idAgente].status) {
-      if (VerificacaoDados) {
-        aCaixaDaListaDisponivel.innerHTML = "Recarregue a Pagina!!!";
-        dadosFilaAtendimentos = {};
-        VerificacaoDados = 0;
-        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
-      }
-      return;
-    }
-
     const agora = dataHoraFormat();
 
     const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
