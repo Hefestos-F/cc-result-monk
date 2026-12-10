@@ -221,6 +221,30 @@
 
   RecuperarTVariaveis();
 
+  /*
+  
+   const a = {
+      dvoSip4AoTyueLSsOw1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      },
+      dvoSipAoTyu5eLSsOw1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      },
+      dvoSipAoTyueLSsO6w1U1BA: {
+        agente: "Evandro Da Silva Santos ",
+        ausente: { data: "10/12/2026", hora: "12:12:34" },
+        id: "81hzfYByROKcNJ9J2rVzvQ",
+        idAgente: "dvoSipAoTyueLSsOw1U1BA",
+      }
+    };
+  */
+
   /**
    * RecuperarTVariaveis - recupera as variáveis persistidas do indexedDB
    * - Tenta recuperar vários conjuntos de dados e registra erros quando ocorrerem
@@ -235,6 +259,17 @@
 
     try {
       dadosFilaAtendimentos = await RecDadosindexdb(ChaveFilaAtendimentos);
+
+      const primeiroComId = Object.values(dadosFilaAtendimentos).find((item) =>
+        Boolean(item.id),
+      );
+
+      if (primeiroComId) {
+        dadosFilaAtendimentos = {};
+        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+        console.log("Encontrado:", primeiroComId);
+      }
+
       Hodeb("Encontrados em dadosFilaAtendimentos:", dadosFilaAtendimentos);
     } catch (e) {
       Herror("Erro ao recuperar dadosFilaAtendimentos:", e);
@@ -4702,20 +4737,14 @@
   //
   //iniciar observacao de atendimento ativo e concluido
   function iniciarObservacao() {
-    // Evita instalar duas vezes
     if (window.__observacaoAtiva) {
       Hlog("⚠️ Interceptador já está ativo");
       return;
     }
 
     window.__observacaoAtiva = true;
-
-    // Salva os métodos originais
     window.__originalOpen = XMLHttpRequest.prototype.open;
     window.__originalSend = XMLHttpRequest.prototype.send;
-
-    window.completeEngagementPages = [];
-    window.activeEngagementResponses = [];
 
     XMLHttpRequest.prototype.open = function (method, url) {
       this._url = url;
@@ -4725,32 +4754,34 @@
 
     XMLHttpRequest.prototype.send = function (body) {
       this.addEventListener("load", () => {
-        const url = this._url || "";
+        // Garante que não processe nada se você já parou a observação
+        if (!window.__observacaoAtiva) return;
 
+        const url = this._url || "";
         const isCompleteEngagement = url.includes(
           "/analytics/historical/completeEngagement/report",
         );
-
         const isActiveEngagement = url.includes("/active/engagement/omni");
 
-        if (!isCompleteEngagement && !isActiveEngagement) {
+        if (!isCompleteEngagement && !isActiveEngagement) return;
+
+        let data;
+        try {
+          data = JSON.parse(this.responseText);
+        } catch (parseErr) {
+          Herror("❌ Resposta realmente não é JSON:", this.responseText);
           return;
         }
 
         try {
-          const data = JSON.parse(this.responseText);
-
           if (isCompleteEngagement) {
-            //Hlog("📋 COMPLETE ENGAGEMENT REPORT", data);
             listarTempoDisponivelDoAgente(data);
           }
-
           if (isActiveEngagement) {
-            //Hlog("🎧 ACTIVE ENGAGEMENT OMNI", data);
             listarAgentesAtendendo(data);
           }
-        } catch (err) {
-          Herror("❌ Resposta não é JSON", this.responseText);
+        } catch (execErr) {
+          Herror("❌ Erro ao processar os dados da API:", execErr);
         }
       });
 
@@ -4766,7 +4797,6 @@
       return;
     }
 
-    // Restaura os métodos originais
     XMLHttpRequest.prototype.open = window.__originalOpen;
     XMLHttpRequest.prototype.send = window.__originalSend;
 
@@ -4965,16 +4995,6 @@
   let VerificacaoDados = 1;
 
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
-    if (!dadosFilaAtendimentos[dados.idAgente].status) {
-      if (VerificacaoDados) {
-        aCaixaDaListaDisponivel.innerHTML = "Recarregue a Pagina!!!";
-        dadosFilaAtendimentos = {};
-        VerificacaoDados = 0;
-        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
-      }
-      return;
-    }
-
     const agora = dataHoraFormat();
 
     const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
@@ -5146,7 +5166,7 @@
 
         atualizaLinhas(dados, aCaixaDaListaDisponivel);
 
-        if (aseIgnora) return;
+        //if (aseIgnora) return;
 
         const tempoFim = dados?.tempoFim ?? null;
         const tempoInicio = dados?.tempoInicio ?? null;
