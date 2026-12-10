@@ -732,7 +732,7 @@
       TempoPausas.Online = result.onlineTxt;
     }
 
-    /*Hlog(`TempoPausas: 
+    /*Hlog(`TempoPausas:
       Trabalhando = ${TempoPausas.Trabalhando}/
       Disponivel = ${TempoPausas.Disponivel}/
       Indisponivel = ${TempoPausas.Indisponivel}/
@@ -2411,7 +2411,7 @@
         transition: all 0.5s ease;
         cursor: pointer;
         justify-content: center;
-        
+
         `;
 
     caixa.addEventListener("click", function () {
@@ -2919,7 +2919,7 @@
             border-radius: 8px;
             border: 1px solid;
             cursor: pointer;
-            background-color: ${escurecer(Ccor.Config, 0.2)};  
+            background-color: ${escurecer(Ccor.Config, 0.2)};
             color: white;
             font-size: 12px;
             height: 22px;
@@ -4966,7 +4966,20 @@
     }
   }
 
+  let VerificacaoDados = 1;
+
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
+    if (!dadosFilaAtendimentos[dados.idAgente]) {
+      if (VerificacaoDados) {
+        aCaixaDaListaDisponivel.innerHTML = "Recarregue a Pagina!!!";
+        dadosFilaAtendimentos = {};
+        VerificacaoDados = 0;
+        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+      }
+
+      return;
+    }
+
     const agora = dataHoraFormat();
 
     const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
@@ -5001,8 +5014,7 @@
     );
 
     if ((posicao || posicao == 0) && dados.posicao != posicao) {
-      if (dadosFilaAtendimentos[dados.idAgente])
-        dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
       Hlog("Posição atual atualizada: ", dados.agente);
     }
 
