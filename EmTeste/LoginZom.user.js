@@ -1691,7 +1691,7 @@
         //Hlog(`teste de data aano"${aano}" mmes"${mmes}" ddia"${ddia}"`);
         tocarMusica(
           mmes === "12" && ddia >= 10 && ddia <= 30
-            ? jingleBellsPremium
+            ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
       }
@@ -4255,43 +4255,47 @@
       const sustain = config.sustain || 0.4;
       const release = (config.release || 1.5) * parcial.dec;
 
-      // Cálculo correto dos tempos de transição
       const tempoAttack = now + attack;
-      const tempoDecay = tempoAttack + decay;
-      const tempoSustain = now + duracaoSegundos;
-      const tempoRelease = tempoSustain + release;
+      let tempoFimDoSom;
 
-      // Execução do Envelope de Volume (Garante curvas limpas sem estalos)
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
-      gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+      if (config.percussivo) {
+        // Modo Sino: Bate e já começa a morrer imediatamente
+        tempoFimDoSom = tempoAttack + release;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      } else {
+        // Modo Normal (Alarme)
+        const tempoDecay = tempoAttack + decay;
+        const tempoSustain = now + duracaoSegundos;
+        tempoFimDoSom = tempoSustain + release;
 
-      // Mantém o sustain estável e prepara a rampa exponencial sem conflito de tempo
-      gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
-      gain.gain.exponentialRampToValueAtTime(0.0001, tempoRelease);
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+        gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      }
 
       // Conexões de Áudio
       osc.connect(gain);
       gain.connect(pan);
-      gain.connect(reverb); // Reverb em paralelo
-      pan.connect(audioCtx.destination); // Som direto em estéreo
+      gain.connect(reverb);
+      pan.connect(audioCtx.destination);
 
-      // Início e parada programada dos osciladores
+      // Início e parada programada
       osc.start(now);
       lfo.start(now);
-      osc.stop(tempoRelease);
-      lfo.stop(tempoRelease);
+      osc.stop(tempoFimDoSom);
+      lfo.stop(tempoFimDoSom);
 
-      // Registro para controle externo de parada
       asCofMus.osciladoresAtivos.push(osc);
 
-      // FAXINA DE MEMÓRIA (Essencial para não travar o navegador)
+      // Faxina de memória
       osc.onended = () => {
         asCofMus.osciladoresAtivos = asCofMus.osciladoresAtivos.filter(
           (o) => o !== osc,
         );
-
-        // Desconecta absolutamente tudo para liberar o Garbage Collector
         osc.disconnect();
         lfo.disconnect();
         lfoGain.disconnect();
@@ -4322,64 +4326,67 @@
   // MUSIC
   // =====================================
 
-  const jingleBellsPremium = {
+  const jingleBellsSinoPequeno = {
     config: {
+      percussivo: true,
       bpm: 180,
       oscType: "sine",
-      volume: 0.25, // Volume levemente aumentado pois frequências graves são menos audíveis
-      vibratoDepth: 2,
-      vibratoSpeed: 4,
-      attack: 0.01, // Ataque ligeiramente mais lento para evitar estalos no grave
-      decay: 0.3,
-      sustain: 0.4,
-      release: 2.5,
+      volume: 0.2, // Volume um pouco menor porque agudos soam mais altos ao ouvido
+      vibratoDepth: 0,
+      vibratoSpeed: 0,
+
+      // Envelope rápido e estalado de sino pequeno
+      attack: 0.001, // 1ms: toque instantâneo de metal leve
+      release: 1.1, // Cauda curta e limpa (não embola as notas rápidas)
+
+      // Parciais de metal leve/cristalino (sem graves pesados)
       parciais: [
-        { mult: 0.5, vol: 1.0, dec: 4.0 }, // Sub-grave reforçado
-        { mult: 1.0, vol: 0.9, dec: 3.0 }, // Frequência fundamental
-        { mult: 1.5, vol: 0.6, dec: 2.0 }, // Quinta harmônica para dar corpo
-        { mult: 2.0, vol: 0.4, dec: 1.5 }, // Oitava superior harmônica
-        { mult: 3.0, vol: 0.2, dec: 1.0 }, // Brilho discreto
+        { mult: 1.0, vol: 1.0, dec: 1.0 }, // Nota principal (cristalina)
+        { mult: 2.0, vol: 0.6, dec: 0.7 }, // Oitava acima (brilho doce)
+        { mult: 2.76, vol: 0.45, dec: 0.35 }, // Toque metálico agudo
+        { mult: 4.0, vol: 0.3, dec: 0.2 }, // Cintilância de sininho
+        { mult: 5.8, vol: 0.2, dec: 0.08 }, // Estalo inicial da batida ("tlim")
       ],
+
+      // Frequências duas oitavas acima (Região C6 - bem agudo e delicado)
       frequencias: {
-        C3: 130.81,
-        D3: 146.83,
-        E3: 164.81,
-        F3: 174.61,
-        G3: 196.0,
-        A3: 220.0,
-        B3: 246.94,
-        C4: 261.63,
+        C6: 1046.5,
+        D6: 1174.66,
+        E6: 1318.51,
+        F6: 1396.91,
+        G6: 1567.98,
+        A6: 1760.0,
+        B6: 1975.53,
+        C7: 2093.0,
       },
     },
     notas: [
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["G3", 1],
-      ["C3", 1],
-      ["D3", 1],
-      ["E3", 3],
-      ["PAUSA", 0.8],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 0.5],
-      ["E3", 0.5],
-      ["G3", 1],
-      ["G3", 1],
-      ["F3", 1],
-      ["D3", 1],
-      ["C3", 3],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["G6", 1],
+      ["C6", 1],
+      ["D6", 1],
+      ["E6", 4],
+      ["F6", 1],
+      ["F6", 1],
+      ["F6", 1.5],
+      ["F6", 0.5],
+      ["F6", 1],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 0.5],
+      ["E6", 0.5],
+      ["E6", 1],
+      ["D6", 1],
+      ["D6", 1],
+      ["E6", 1],
+      ["D6", 2],
+      ["G6", 2],
     ],
   };
 
@@ -4844,6 +4851,7 @@
     // Verifica se o elemento realmente existe antes de clicar para evitar erros
     if (tabClosed) {
       tabClosed.click();
+      variavelLista.abaAt = 0;
     } else {
       console.error("Elemento com ID 'tab-active' não foi encontrado.");
     }
@@ -4854,6 +4862,10 @@
       // Verifica se o elemento realmente existe antes de clicar para evitar erros
       if (tabActive) {
         tabActive.click();
+        setTimeout(() => {
+          const paneActive = document.getElementById("pane-active");
+          if (paneActive) variavelLista.abaAt = 1;
+        }, 500);
       } else {
         console.error("Elemento com ID 'tab-active' não foi encontrado.");
       }
@@ -4865,6 +4877,7 @@
     Atendendo: 0,
     reorganizou: 1,
     contagemClick: 0,
+    abaAt: 0,
   };
 
   const estadoAnterior = {};
@@ -5012,8 +5025,9 @@
           dados.agente,
         );*/
     }
+
     const atendendo = dados.tempoInicio ? 1 : 0;
-    if (variavelLista.reorganizou > 3) {
+    if (variavelLista.reorganizou > 1 && variavelLista.abaAt) {
       const novoAusente = posicao > variavelLista.ultimo;
 
       const oStatuseAusente = dados.status == "-Ausente-";
@@ -5027,7 +5041,7 @@
         : dados.status;
 
       if (oNovoStatus == "-Ausente-") {
-        if (dados.status != "-Ausente-" || !oAusente) {
+        if (dados.status != "-Ausente-" || !dados.ausente) {
           dadosFilaAtendimentos[dados.idAgente].ausente = agora;
         }
       }
@@ -5036,7 +5050,6 @@
         dadosFilaAtendimentos[dados.idAgente].status = oNovoStatus;
       }
     }
-
     const aCor = atendendo
       ? Ccor.atendendo
       : dados.status == "-Ausente-"
@@ -5085,7 +5098,7 @@
       oRetorno = 1;
     } else if (dados.status == "-Ausente-") {
       const agora = dataHoraFormat();
-      const oAusente = dados.ausente ?? 0;
+      const oAusente = dados.ausente ?? null;
 
       const tempoDultimaLigacao = oAusente
         ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
@@ -5093,17 +5106,7 @@
 
       const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
 
-      const maisDQ =
-        (!dados.tempoInicio && tempoDultimaLigacao > tempoQuarentaMinuto) ||
-        (!dados.tempoFim && !dados.tempoInicio);
-
-      if (
-        maisDQ ||
-        !estadoAnterior[dados.idAgente] ||
-        estadoAnterior[dados.idAgente].data != oAusente.data ||
-        estadoAnterior[dados.idAgente].hora != oAusente.hora
-      ) {
-        estadoAnterior[dados.idAgente] = oAusente;
+      if (tempoDultimaLigacao > tempoQuarentaMinuto) {
         dadosFilaAtendimentos[dados.idAgente].status = "ig";
         oRetorno = 1;
       }
@@ -5124,6 +5127,7 @@
       const novalista = [];
       let oUltimoAtendendo = nAtendimento;
       let reorganizou = 0;
+      let oAtendendoN = 1;
       Object.keys(dadosFilaAtendimentos).forEach((idAgente) => {
         const dados = dadosFilaAtendimentos[idAgente];
 
@@ -5136,11 +5140,6 @@
         const tempoFim = dados?.tempoFim ?? null;
         const tempoInicio = dados?.tempoInicio ?? null;
         const qualTempo = tempoFim ?? tempoInicio ?? null;
-        const oStatus = dados?.status ?? null;
-
-        if (oStatus == "-Atendendo-")
-          oUltimoAtendendo =
-            oUltimoAtendendo > index ? index : oUltimoAtendendo;
 
         novalista.push({ idAgente, qualTempo, dados });
       });
@@ -5151,8 +5150,13 @@
         const dados = dadosFilaAtendimentos[item.idAgente];
 
         const posicaoNova = dados?.posicaoNova ?? null;
-
+        const oStatus = dados?.status ?? null;
         const agente = dados?.agente ?? null;
+
+        if (oAtendendoN && oStatus == "-Atendendo-") {
+          oAtendendoN = 0;
+          oUltimoAtendendo = index;
+        }
 
         if ((posicaoNova || posicaoNova == 0) && posicaoNova != index) {
           dadosFilaAtendimentos[item.idAgente].posicaoNova = index;
@@ -5168,7 +5172,7 @@
 
       if (reorganizou) {
         variavelLista.reorganizou = 0;
-      } else if (variavelLista.reorganizou < 4) {
+      } else if (variavelLista.reorganizou < 2) {
         variavelLista.reorganizou++;
       }
     }

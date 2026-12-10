@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.38
+// @version      0.0.0.39
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -1691,7 +1691,7 @@
         //Hlog(`teste de data aano"${aano}" mmes"${mmes}" ddia"${ddia}"`);
         tocarMusica(
           mmes === "12" && ddia >= 10 && ddia <= 30
-            ? jingleBellsPremium
+            ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
       }
@@ -1749,7 +1749,7 @@
     const el = encoStatus();
     Hodeb("Estado do agente", el);
 
-    colocarListaDeDisponibilidade();
+    ListaDeDisponibilidade();
 
     const agora = gerarDataHora();
 
@@ -4255,43 +4255,47 @@
       const sustain = config.sustain || 0.4;
       const release = (config.release || 1.5) * parcial.dec;
 
-      // Cálculo correto dos tempos de transição
       const tempoAttack = now + attack;
-      const tempoDecay = tempoAttack + decay;
-      const tempoSustain = now + duracaoSegundos;
-      const tempoRelease = tempoSustain + release;
+      let tempoFimDoSom;
 
-      // Execução do Envelope de Volume (Garante curvas limpas sem estalos)
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
-      gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+      if (config.percussivo) {
+        // Modo Sino: Bate e já começa a morrer imediatamente
+        tempoFimDoSom = tempoAttack + release;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      } else {
+        // Modo Normal (Alarme)
+        const tempoDecay = tempoAttack + decay;
+        const tempoSustain = now + duracaoSegundos;
+        tempoFimDoSom = tempoSustain + release;
 
-      // Mantém o sustain estável e prepara a rampa exponencial sem conflito de tempo
-      gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
-      gain.gain.exponentialRampToValueAtTime(0.0001, tempoRelease);
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+        gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      }
 
       // Conexões de Áudio
       osc.connect(gain);
       gain.connect(pan);
-      gain.connect(reverb); // Reverb em paralelo
-      pan.connect(audioCtx.destination); // Som direto em estéreo
+      gain.connect(reverb);
+      pan.connect(audioCtx.destination);
 
-      // Início e parada programada dos osciladores
+      // Início e parada programada
       osc.start(now);
       lfo.start(now);
-      osc.stop(tempoRelease);
-      lfo.stop(tempoRelease);
+      osc.stop(tempoFimDoSom);
+      lfo.stop(tempoFimDoSom);
 
-      // Registro para controle externo de parada
       asCofMus.osciladoresAtivos.push(osc);
 
-      // FAXINA DE MEMÓRIA (Essencial para não travar o navegador)
+      // Faxina de memória
       osc.onended = () => {
         asCofMus.osciladoresAtivos = asCofMus.osciladoresAtivos.filter(
           (o) => o !== osc,
         );
-
-        // Desconecta absolutamente tudo para liberar o Garbage Collector
         osc.disconnect();
         lfo.disconnect();
         lfoGain.disconnect();
@@ -4322,64 +4326,67 @@
   // MUSIC
   // =====================================
 
-  const jingleBellsPremium = {
+  const jingleBellsSinoPequeno = {
     config: {
+      percussivo: true,
       bpm: 180,
       oscType: "sine",
-      volume: 0.25, // Volume levemente aumentado pois frequências graves são menos audíveis
-      vibratoDepth: 2,
-      vibratoSpeed: 4,
-      attack: 0.01, // Ataque ligeiramente mais lento para evitar estalos no grave
-      decay: 0.3,
-      sustain: 0.4,
-      release: 2.5,
+      volume: 0.2, // Volume um pouco menor porque agudos soam mais altos ao ouvido
+      vibratoDepth: 0,
+      vibratoSpeed: 0,
+
+      // Envelope rápido e estalado de sino pequeno
+      attack: 0.001, // 1ms: toque instantâneo de metal leve
+      release: 1.1, // Cauda curta e limpa (não embola as notas rápidas)
+
+      // Parciais de metal leve/cristalino (sem graves pesados)
       parciais: [
-        { mult: 0.5, vol: 1.0, dec: 4.0 }, // Sub-grave reforçado
-        { mult: 1.0, vol: 0.9, dec: 3.0 }, // Frequência fundamental
-        { mult: 1.5, vol: 0.6, dec: 2.0 }, // Quinta harmônica para dar corpo
-        { mult: 2.0, vol: 0.4, dec: 1.5 }, // Oitava superior harmônica
-        { mult: 3.0, vol: 0.2, dec: 1.0 }, // Brilho discreto
+        { mult: 1.0, vol: 1.0, dec: 1.0 }, // Nota principal (cristalina)
+        { mult: 2.0, vol: 0.6, dec: 0.7 }, // Oitava acima (brilho doce)
+        { mult: 2.76, vol: 0.45, dec: 0.35 }, // Toque metálico agudo
+        { mult: 4.0, vol: 0.3, dec: 0.2 }, // Cintilância de sininho
+        { mult: 5.8, vol: 0.2, dec: 0.08 }, // Estalo inicial da batida ("tlim")
       ],
+
+      // Frequências duas oitavas acima (Região C6 - bem agudo e delicado)
       frequencias: {
-        C3: 130.81,
-        D3: 146.83,
-        E3: 164.81,
-        F3: 174.61,
-        G3: 196.0,
-        A3: 220.0,
-        B3: 246.94,
-        C4: 261.63,
+        C6: 1046.5,
+        D6: 1174.66,
+        E6: 1318.51,
+        F6: 1396.91,
+        G6: 1567.98,
+        A6: 1760.0,
+        B6: 1975.53,
+        C7: 2093.0,
       },
     },
     notas: [
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["G3", 1],
-      ["C3", 1],
-      ["D3", 1],
-      ["E3", 3],
-      ["PAUSA", 0.8],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 0.5],
-      ["E3", 0.5],
-      ["G3", 1],
-      ["G3", 1],
-      ["F3", 1],
-      ["D3", 1],
-      ["C3", 3],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["G6", 1],
+      ["C6", 1],
+      ["D6", 1],
+      ["E6", 4],
+      ["F6", 1],
+      ["F6", 1],
+      ["F6", 1.5],
+      ["F6", 0.5],
+      ["F6", 1],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 0.5],
+      ["E6", 0.5],
+      ["E6", 1],
+      ["D6", 1],
+      ["D6", 1],
+      ["E6", 1],
+      ["D6", 2],
+      ["G6", 2],
     ],
   };
 
@@ -4686,21 +4693,6 @@
   // Saída esperada: { data: '2026-09-07', hora: '12:49:11' }
   //converterTimestamp(1788802541754);
 
-  function converterParaTimestamp({ data, hora }, emSegundos = false) {
-    // Converte "dd/mm/aaaa" para "aaaa-mm-dd"
-    const [dia, mes, ano] = data.split("/");
-    const dataIso = `${ano}-${mes}-${dia}`;
-
-    // Monta uma string no padrão ISO 8601 especificando o fuso de Brasília (-03:00)
-    const isoString = `${dataIso}T${hora}-03:00`;
-
-    // Converte para timestamp em milissegundos (13 dígitos)
-    const timestampMs = new Date(isoString).getTime();
-
-    // Retorna em segundos (10 dígitos) ou milissegundos (13 dígitos)
-    return emSegundos ? Math.floor(timestampMs / 1000) : timestampMs;
-  }
-
   const nomeDoAgenteLimpo = (nomeEncontrado) =>
     nomeEncontrado
       .replace(/[0-9_@!.,/\\#%&*()\-+=[\]{};:<>?]/g, "")
@@ -4787,38 +4779,36 @@
   }
 
   function listarAgentesAtendendo(data) {
-    if (!data) return;
+    if (!data?.result?.records) return;
 
     const listaAtendimentos = data.result.records;
+    const idsAtendendoAgora = new Set();
 
+    // 1. Atualiza ou cria quem está atendendo agora (apenas 1 loop)
+    listaAtendimentos.forEach((atendimento) => {
+      const agentId = atendimento.agents[0].agentId;
+      idsAtendendoAgora.add(agentId);
+
+      dadosFilaAtendimentos[agentId] = {
+        ...dadosFilaAtendimentos[agentId],
+        idligacao: atendimento.engagementId,
+        idAgente: agentId,
+        agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
+        status: "-Atendendo-",
+        tempoInicio: atendimento.startTime,
+      };
+    });
+
+    // 2. Limpa apenas quem estava atendendo e não está mais
     Object.keys(dadosFilaAtendimentos).forEach((id) => {
-      const ignorarAgentes = [];
-      if (listaAtendimentos.length > 0) {
-        listaAtendimentos.forEach((atendimento) => {
-          const agentId = atendimento.agents[0].agentId;
-
-          dadosFilaAtendimentos[agentId] = {
-            id: atendimento.engagementId,
-            agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
-            status: "-Atendendo-",
-            tempoFim: dadosFilaAtendimentos[agentId]?.tempoFim ?? null,
-            tempoInicio: atendimento.statusModifyTime,
-            ausente: null,
-          };
-
-          ignorarAgentes.push(agentId);
-        });
-      }
-
       if (
-        !ignorarAgentes.includes(id) &&
+        !idsAtendendoAgora.has(id) &&
         (dadosFilaAtendimentos[id].tempoInicio ||
-          dadosFilaAtendimentos[id].status == "-Atendendo-")
+          dadosFilaAtendimentos[id].status === "-Atendendo-")
       ) {
         dadosFilaAtendimentos[id].status = "---";
         dadosFilaAtendimentos[id].tempoInicio = null;
         dadosFilaAtendimentos[id].ausente = null;
-        dadosFilaAtendimentos[id].tempoFim = null;
         atualizarOsClicks();
       }
     });
@@ -4827,13 +4817,13 @@
   }
 
   function listarTempoDisponivelDoAgente(data) {
-    const listaAtendimentos = data.result.list;
+    if (!data?.result?.list?.length) return;
 
-    if (!listaAtendimentos.length > 0 || !data) return;
-
-    const novaLista = listaAtendimentos.sort((x, y) => y.endTime - x.endTime);
-
-    const agenteAdicionado = [];
+    // [...lista] evita mutar o array original ao usar .sort()
+    const novaLista = [...data.result.list].sort(
+      (x, y) => y.endTime - x.endTime,
+    );
+    const agenteAdicionado = new Set();
 
     novaLista.forEach((atendimento) => {
       const oAgente = nomeDoAgenteLimpo(
@@ -4841,19 +4831,17 @@
       );
       const oIdAgente = atendimento.agentIds[atendimento.agentIds.length - 1];
 
-      if (agenteAdicionado.includes(oIdAgente)) return;
-
-      if (!dadosFilaAtendimentos) dadosFilaAtendimentos = {};
+      if (agenteAdicionado.has(oIdAgente)) return;
 
       dadosFilaAtendimentos[oIdAgente] = {
-        id: atendimento.engagementId,
+        ...dadosFilaAtendimentos[oIdAgente],
+        idligacao: atendimento.engagementId,
+        idAgente: oIdAgente,
         agente: oAgente,
-        status: dadosFilaAtendimentos[oIdAgente]?.status ?? null,
         tempoFim: atendimento.endTime,
-        tempoInicio: dadosFilaAtendimentos[oIdAgente]?.tempoInicio ?? null,
       };
 
-      agenteAdicionado.push(oIdAgente);
+      agenteAdicionado.add(oIdAgente);
     });
   }
 
@@ -4863,6 +4851,7 @@
     // Verifica se o elemento realmente existe antes de clicar para evitar erros
     if (tabClosed) {
       tabClosed.click();
+      variavelLista.abaAt = 0;
     } else {
       console.error("Elemento com ID 'tab-active' não foi encontrado.");
     }
@@ -4873,6 +4862,10 @@
       // Verifica se o elemento realmente existe antes de clicar para evitar erros
       if (tabActive) {
         tabActive.click();
+        setTimeout(() => {
+          const paneActive = document.getElementById("pane-active");
+          if (paneActive) variavelLista.abaAt = 1;
+        }, 500);
       } else {
         console.error("Elemento com ID 'tab-active' não foi encontrado.");
       }
@@ -4884,33 +4877,18 @@
     Atendendo: 0,
     reorganizou: 1,
     contagemClick: 0,
+    abaAt: 0,
   };
 
   const estadoAnterior = {};
   const dadosFilaAtendimentosComparativo = {};
-  const itemExibidos = {};
 
-  function colocarListaDeDisponibilidade() {
-    const abaInteracaoConcluida = document.getElementById("pane-active");
+  const criarDiv = () => document.createElement("div");
 
-    if (!abaInteracaoConcluida) return;
-    const aCaixaDaListaDisponivel = document.getElementById(
-      "aCaixaDaListaDisponivel",
-    );
-
-    if (!config.disponibilidade) {
-      if (aCaixaDaListaDisponivel) aCaixaDaListaDisponivel.remove();
-      return;
-    }
-
-    const opai = abaInteracaoConcluida.parentElement;
-
-    const criarDiv = () => document.createElement("div");
-
-    function addLinhas(id, agente) {
-      const linhaCaixa = criarDiv();
-      linhaCaixa.id = "linha-" + id;
-      linhaCaixa.style.cssText = `
+  function addLinhas(id, agente) {
+    const linhaCaixa = criarDiv();
+    linhaCaixa.id = "linha-" + id;
+    linhaCaixa.style.cssText = `
       display: flex;
       width: 90%;
       justify-content: space-between;
@@ -4920,258 +4898,283 @@
       margin-bottom: 4px;
       `;
 
-      const itemNome = criarDiv();
-      itemNome.id = "nome-" + id;
-      itemNome.textContent = dosiNomes(agente);
+    const itemNome = criarDiv();
+    itemNome.id = "nome-" + id;
+    itemNome.textContent = dosiNomes(agente);
 
-      // background: ${status == "Atendendo" ? "#b9b9b9" : status == "Ausente" ? "#fff0af" : ""};
-      const itemStatus = criarDiv();
-      itemStatus.id = "status-" + id;
+    // background: ${status == "Atendendo" ? "#b9b9b9" : status == "Ausente" ? "#fff0af" : ""};
+    const itemStatus = criarDiv();
+    itemStatus.id = "status-" + id;
 
-      const tempoAtendendo = criarDiv();
-      tempoAtendendo.id = "atendendo-" + id;
+    const tempoAtendendo = criarDiv();
+    tempoAtendendo.id = "atendendo-" + id;
 
-      const tempoDisponivel = criarDiv();
-      tempoDisponivel.id = "disponivel-" + id;
+    const tempoDisponivel = criarDiv();
+    tempoDisponivel.id = "disponivel-" + id;
 
-      linhaCaixa.append(itemNome, itemStatus, tempoAtendendo, tempoDisponivel);
-      return linhaCaixa;
+    linhaCaixa.append(itemNome, itemStatus, tempoAtendendo, tempoDisponivel);
+    return linhaCaixa;
+  }
+
+  function addCaixaDaListaDisponivel() {
+    const aCaixaDaListaDisponivel = document.getElementById(
+      "aCaixaDaListaDisponivel",
+    );
+    if (!config.disponibilidade) {
+      if (aCaixaDaListaDisponivel) aCaixaDaListaDisponivel.remove();
+      return 0;
     }
+
+    if (aCaixaDaListaDisponivel) {
+      return aCaixaDaListaDisponivel;
+    }
+
+    const abaInteracaoConcluida = document.getElementById("pane-active");
+
+    if (!abaInteracaoConcluida) {
+      //Hlog("pane-active nao encontrado");
+      return 0;
+    }
+
+    const opai = abaInteracaoConcluida.parentElement;
+
+    // Hlog("aCaixaDaListaDisponivel nao encontrado");
+
     const aCaixaDaLista = criarDiv();
     aCaixaDaLista.id = "aCaixaDaListaDisponivel";
     aCaixaDaLista.style.cssText = `
-      color: rgba(4, 4, 19, .56);
-      font-size: 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      margin-bottom: 10px;
-    `;
+        color: rgba(4, 4, 19, .56);
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: 10px;
+      `;
 
-    const nAtendimento = Object.keys(dadosFilaAtendimentos).length;
+    opai.prepend(aCaixaDaLista);
 
-    // Hlog("O nAtendimento:")
-    // Hlog(nAtendimento)
-    // Hlog(dadosFilaAtendimentos)
+    Hlog("aCaixaDaListaDisponivel adicionado");
+    return 0;
+  }
 
+  function contagemParaClick() {
     if (variavelLista.contagemClick > 30) {
       atualizarOsClicks();
       variavelLista.contagemClick = 0;
     } else {
       variavelLista.contagemClick++;
     }
+  }
+
+  function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
+    const agora = dataHoraFormat();
+
+    const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
+
+    const ignorarAgente =
+      dados.status == "ig" || (!dados.tempoInicio && !dados.tempoFim);
+
+    if (!itemlinhaExiste) {
+      if (ignorarAgente) return;
+
+      const itemLinha = addLinhas(dados.idAgente, dados.agente);
+
+      if (aCaixaDaListaDisponivel) {
+        aCaixaDaListaDisponivel.append(itemLinha);
+        //atualizarOsClicks();
+        Hlog("Linha nao existe, criada");
+      } else {
+        aCaixaDaLista.append(itemLinha);
+        Hlog("lista nao existe, criada");
+      }
+
+      return;
+    } else {
+      if (ignorarAgente) {
+        itemlinhaExiste.remove();
+        return;
+      }
+    }
+
+    const posicao = Array.from(aCaixaDaListaDisponivel.children).indexOf(
+      itemlinhaExiste,
+    );
+
+    if ((posicao || posicao == 0) && dados.posicao != posicao) {
+      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+      Hlog("Posição atual atualizada: ", dados.agente);
+    }
+
+    if (
+      dados.posicaoNova != posicao &&
+      aCaixaDaListaDisponivel.children[dados.posicaoNova] &&
+      aCaixaDaListaDisponivel.children[posicao]
+    ) {
+      aCaixaDaListaDisponivel.insertBefore(
+        aCaixaDaListaDisponivel.children[posicao],
+        aCaixaDaListaDisponivel.children[dados.posicaoNova],
+      ); /*
+      //Hlog("Reorgazado chamado");
+      /*Hlog(
+          "correta: ",
+          dados.posicao,
+          " / ",
+          "atual: ",
+          posicao,
+          " / ",
+          dados.agente,
+        );*/
+    }
+
+    const atendendo = dados.tempoInicio ? 1 : 0;
+    if (variavelLista.reorganizou > 1 && variavelLista.abaAt) {
+      const novoAusente = posicao > variavelLista.ultimo;
+
+      const oStatuseAusente = dados.status == "-Ausente-";
+
+      const oNovoStatus = variavelLista.Atendendo
+        ? atendendo
+          ? "-Atendendo-"
+          : novoAusente
+            ? "-Ausente-"
+            : dados.status
+        : dados.status;
+
+      if (oNovoStatus == "-Ausente-") {
+        if (dados.status != "-Ausente-" || !dados.ausente) {
+          dadosFilaAtendimentos[dados.idAgente].ausente = agora;
+        }
+      }
+
+      if (dados.status != oNovoStatus) {
+        dadosFilaAtendimentos[dados.idAgente].status = oNovoStatus;
+      }
+    }
+    const aCor = atendendo
+      ? Ccor.atendendo
+      : dados.status == "-Ausente-"
+        ? Ccor.ausente
+        : "";
+
+    const itemStatus = document.getElementById("status-" + dados.idAgente);
+    if (
+      itemStatus.textContent != dados.status ||
+      itemlinhaExiste.style.background != aCor
+    ) {
+      itemStatus.textContent = dados.status;
+
+      itemlinhaExiste.style.background = aCor;
+    }
+
+    const itemAtendendo = document.getElementById(
+      "atendendo-" + dados.idAgente,
+    );
+
+    itemAtendendo.textContent =
+      itemAtendendo && dados.tempoInicio
+        ? `- ${tempoEncurtado(
+            exibirAHora(agora, 0, converterTimestamp(dados.tempoInicio)).hora,
+          )} -`
+        : "";
+
+    const itemDisponivel = document.getElementById(
+      "disponivel-" + dados.idAgente,
+    );
+
+    itemDisponivel.textContent = dados.tempoFim
+      ? tempoEncurtado(
+          exibirAHora(
+            dados.tempoInicio ? converterTimestamp(dados.tempoInicio) : agora,
+            0,
+            converterTimestamp(dados.tempoFim),
+          ).hora,
+        )
+      : "";
+  }
+
+  function seIgnora(dados) {
+    let oRetorno = 0;
+    if (dados.status == "ig") {
+      oRetorno = 1;
+    } else if (dados.status == "-Ausente-") {
+      const agora = dataHoraFormat();
+      const oAusente = dados.ausente ?? null;
+
+      const tempoDultimaLigacao = oAusente
+        ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
+        : 0;
+
+      const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
+
+      if (tempoDultimaLigacao > tempoQuarentaMinuto) {
+        dadosFilaAtendimentos[dados.idAgente].status = "ig";
+        oRetorno = 1;
+      }
+    }
+    return oRetorno;
+  }
+
+  function ListaDeDisponibilidade() {
+    const aCaixaDaListaDisponivel = addCaixaDaListaDisponivel();
+
+    if (!aCaixaDaListaDisponivel) return;
+
+    contagemParaClick();
+
+    const nAtendimento = Object.keys(dadosFilaAtendimentos).length;
 
     if (nAtendimento > 0) {
-      let oUltimo = nAtendimento;
-      let mudouStatus = 0;
+      const novalista = [];
+      let oUltimoAtendendo = nAtendimento;
       let reorganizou = 0;
+      let oAtendendoN = 1;
+      Object.keys(dadosFilaAtendimentos).forEach((idAgente) => {
+        const dados = dadosFilaAtendimentos[idAgente];
 
-      let teveMudanca =
-        JSON.stringify(dadosFilaAtendimentos) !==
-        JSON.stringify(dadosFilaAtendimentosComparativo);
+        const aseIgnora = seIgnora(dados);
 
-      Object.keys(dadosFilaAtendimentos).forEach((id) => {
-        if (teveMudanca) {
-          dadosFilaAtendimentosComparativo[id] = dadosFilaAtendimentos[id];
-        }
+        atualizaLinhas(dados, aCaixaDaListaDisponivel);
 
-        const agente = dadosFilaAtendimentos[id]?.agente ?? 0;
+        if (aseIgnora) return;
 
-        const ignorarAgente = dadosFilaAtendimentos[id]?.ignorar ?? 0;
+        const tempoFim = dados?.tempoFim ?? null;
+        const tempoInicio = dados?.tempoInicio ?? null;
+        const qualTempo = tempoFim ?? tempoInicio ?? null;
 
-        const tempoFim = dadosFilaAtendimentos[id]?.tempoFim ?? 0;
-
-        const tempoInicio = dadosFilaAtendimentos[id]?.tempoInicio ?? 0;
-
-        const oStatus = dadosFilaAtendimentos[id]?.status ?? 0;
-
-        const atendendo = tempoInicio || oStatus == "-Atendendo-" ? 1 : 0;
-
-        const itemlinhaExiste = document.getElementById("linha-" + id);
-
-        if (!itemlinhaExiste) {
-          if (ignorarAgente) return;
-
-          const itemLinha = addLinhas(id, dadosFilaAtendimentos[id].agente);
-
-          if (aCaixaDaListaDisponivel) {
-            aCaixaDaListaDisponivel.append(itemLinha);
-            atualizarOsClicks();
-            Hlog("Linha nao existe, criada");
-          } else {
-            aCaixaDaLista.append(itemLinha);
-            opai.prepend(aCaixaDaLista);
-            Hlog("lista nao existe, criada");
-          }
-
-          return;
-        } else {
-          if (ignorarAgente) {
-            itemlinhaExiste.remove();
-            return;
-          }
-        }
-
-        const posicao = Array.from(aCaixaDaListaDisponivel.children).indexOf(
-          itemlinhaExiste,
-        );
-        dadosFilaAtendimentos[id].posicao = posicao;
-
-        const posicaoProxima = posicao + 1;
-
-        const posicaoAnterior = posicao - 1;
-
-        const qualTempo = tempoFim ?? tempoInicio ?? "---";
-
-        const tempoProximo = itemExibidos[posicaoProxima]?.tempo;
-
-        const posicaoProximaStatus = itemExibidos[posicaoProxima]?.status ?? 0;
-
-        if (qualTempo != "---" && tempoProximo > qualTempo) {
-          const IDPosicaoProxima = itemExibidos[posicaoProxima]?.id;
-
-          if (
-            !aCaixaDaListaDisponivel.children[posicaoProxima] ||
-            !aCaixaDaListaDisponivel.children[posicao]
-          )
-            return;
-
-          aCaixaDaListaDisponivel.insertBefore(
-            aCaixaDaListaDisponivel.children[posicaoProxima],
-            aCaixaDaListaDisponivel.children[posicao],
-          );
-          if (atendendo && posicaoProximaStatus == "-Ausente-") {
-            dadosFilaAtendimentos[IDPosicaoProxima].status = "---";
-            //dadosFilaAtendimentos[id].status
-          }
-          reorganizou = 1;
-        }
-
-        //Hlog("Item qualTempo:",qualTempo);
-        //Hlog("Item tempoProximo:",tempoProximo);
-
-        itemExibidos[posicao] = {
-          tempo: qualTempo,
-          status: oStatus,
-          id: id,
-        };
-
-        const agora = dataHoraFormat();
-
-        const oAusente = dadosFilaAtendimentos[id]?.ausente ?? 0;
-
-        const tempoDultimaLigacao = oAusente
-          ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
-          : 0;
-
-        const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
-
-        const maisDQ =
-          (!tempoInicio && tempoDultimaLigacao > tempoQuarentaMinuto) ||
-          (!tempoFim && !tempoInicio);
-
-        if (
-          ignorarAgente != maisDQ ||
-          !estadoAnterior[id] ||
-          estadoAnterior[id].data != oAusente.data ||
-          estadoAnterior[id].hora != oAusente.hora
-        ) {
-          estadoAnterior[id] = oAusente;
-          dadosFilaAtendimentos[id].ignorar = maisDQ;
-        }
-
-        if (atendendo && posicao < oUltimo) {
-          oUltimo = posicao;
-        }
-
-        const itemStatus = document.getElementById("status-" + id);
-
-        let oNovoStatus = oStatus;
-
-        if (variavelLista.reorganizou > 3) {
-          const novoAusente = posicao > variavelLista.ultimo;
-
-          const oStatuseAusente = oStatus == "-Ausente-";
-
-          oNovoStatus = variavelLista.Atendendo
-            ? atendendo
-              ? "-Atendendo-"
-              : novoAusente
-                ? "-Ausente-"
-                : oStatus
-            : oStatus;
-
-          //Hlog(`oNovoStatus: ${oNovoStatus}`);
-
-          if (oStatus != "-Atendendo-" && oNovoStatus == "-Ausente-") {
-            if (oStatus != "-Ausente-" || !oAusente) {
-              dadosFilaAtendimentos[id].ausente = agora;
-              mudouStatus = 1;
-            }
-
-            if (posicaoProximaStatus == "---" && !variavelLista.Atendendo) {
-              //oNovoStatus = "---";
-            }
-          }
-
-          if (oStatus != oNovoStatus) {
-            dadosFilaAtendimentos[id].status = oNovoStatus;
-
-            mudouStatus = 1;
-          }
-        }
-
-        const aCor = atendendo
-          ? Ccor.atendendo
-          : oNovoStatus == "-Ausente-"
-            ? Ccor.ausente
-            : "";
-
-        if (
-          itemStatus.textContent != oNovoStatus ||
-          itemlinhaExiste.style.background != aCor
-        ) {
-          itemStatus.textContent = oNovoStatus;
-
-          itemlinhaExiste.style.background = aCor;
-        }
-
-        const itemAtendendo = document.getElementById("atendendo-" + id);
-
-        itemAtendendo.textContent =
-          itemAtendendo && tempoInicio
-            ? `- ${tempoEncurtado(
-                exibirAHora(agora, 0, converterTimestamp(tempoInicio)).hora,
-              )} -`
-            : "";
-
-        const itemDisponivel = document.getElementById("disponivel-" + id);
-
-        itemDisponivel.textContent = tempoFim
-          ? tempoEncurtado(
-              exibirAHora(
-                tempoInicio ? converterTimestamp(tempoInicio) : agora,
-                0,
-                converterTimestamp(tempoFim),
-              ).hora,
-            )
-          : "";
+        novalista.push({ idAgente, qualTempo, dados });
       });
 
-      if (mudouStatus)
-        AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+      novalista.sort((a, b) => b.qualTempo - a.qualTempo);
 
-      variavelLista.ultimo = oUltimo;
-      //variavelLista.reorganizou = reorganizou;
+      novalista.forEach((item, index) => {
+        const dados = dadosFilaAtendimentos[item.idAgente];
+
+        const posicaoNova = dados?.posicaoNova ?? null;
+        const oStatus = dados?.status ?? null;
+        const agente = dados?.agente ?? null;
+
+        if (oAtendendoN && oStatus == "-Atendendo-") {
+          oAtendendoN = 0;
+          oUltimoAtendendo = index;
+        }
+
+        if ((posicaoNova || posicaoNova == 0) && posicaoNova != index) {
+          dadosFilaAtendimentos[item.idAgente].posicaoNova = index;
+
+          Hlog("posicaoNova: ", agente, "=", index);
+
+          AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
+          reorganizou = 1;
+        }
+      });
+
+      variavelLista.ultimo = oUltimoAtendendo;
 
       if (reorganizou) {
         variavelLista.reorganizou = 0;
-      } else if (variavelLista.reorganizou < 4) {
+      } else if (variavelLista.reorganizou < 2) {
         variavelLista.reorganizou++;
       }
-      /*Hlog(
-        `variavelLista.reorganizou: ${variavelLista.reorganizou} / reorganizou: ${reorganizou}`,
-      );*/
     }
   }
 
