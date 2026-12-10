@@ -5001,7 +5001,8 @@
     );
 
     if ((posicao || posicao == 0) && dados.posicao != posicao) {
-      dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
+      if (dadosFilaAtendimentos[dados.idAgente])
+        dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
       Hlog("Posição atual atualizada: ", dados.agente);
     }
 
