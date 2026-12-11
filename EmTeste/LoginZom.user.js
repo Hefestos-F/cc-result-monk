@@ -5207,13 +5207,11 @@
         if (aseIgnora) return;
 
         const tempoFim = dados?.tempoFim ?? null;
-        const tempoInicio = dados?.tempoInicio ?? null;
-        const qualTempo = tempoFim ?? tempoInicio ?? null;
 
-        novalista.push({ idAgente, qualTempo, dados });
+        novalista.push({ idAgente, tempoFim, dados });
       });
 
-      novalista.sort((a, b) => b.qualTempo - a.qualTempo);
+      novalista.sort((a, b) => b.tempoFim - a.tempoFim);
 
       novalista.forEach((item, index) => {
         const dados = dadosFilaAtendimentos[item.idAgente];
