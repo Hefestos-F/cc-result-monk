@@ -267,7 +267,7 @@
       if (primeiroComId) {
         dadosFilaAtendimentos = {};
         AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
-        console.log("Encontrado:", primeiroComId);
+        Hlog("Encontrado:", primeiroComId);
       }
 
       Hodeb("Encontrados em dadosFilaAtendimentos:", dadosFilaAtendimentos);
@@ -4881,7 +4881,7 @@
       tabClosed.click();
       variavelLista.abaAt = 0;
     } else {
-      console.error("Elemento com ID 'tab-active' não foi encontrado.");
+      Herror("Elemento com ID 'tab-active' não foi encontrado.");
     }
 
     setTimeout(() => {
@@ -4895,7 +4895,7 @@
           if (paneActive) variavelLista.abaAt = 1;
         }, 500);
       } else {
-        console.error("Elemento com ID 'tab-active' não foi encontrado.");
+        Herror("Elemento com ID 'tab-active' não foi encontrado.");
       }
     }, 2000);
   }
