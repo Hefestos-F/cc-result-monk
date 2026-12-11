@@ -5032,7 +5032,7 @@
 
     if ((posicao || posicao == 0) && dados.posicao != posicao) {
       dadosFilaAtendimentos[dados.idAgente].posicao = posicao;
-      Hlog("Posição atual atualizada: ", dados.agente);
+      //Hlog("Posição atual atualizada: ", dados.agente, " = ", posicao);
     }
 
     if (
@@ -5043,17 +5043,7 @@
       aCaixaDaListaDisponivel.insertBefore(
         aCaixaDaListaDisponivel.children[posicao],
         aCaixaDaListaDisponivel.children[dados.posicaoNova],
-      ); /*
-      //Hlog("Reorgazado chamado");
-      /*Hlog(
-          "correta: ",
-          dados.posicao,
-          " / ",
-          "atual: ",
-          posicao,
-          " / ",
-          dados.agente,
-        );*/
+      );
     }
 
     const atendendo = dados.tempoInicio ? 1 : 0;
@@ -5072,7 +5062,7 @@
 
       if (oNovoStatus == "-Ausente-") {
         if (variavelLista.Atendendo && !novoAusente) {
-          oNovoStatus = "---";
+          //oNovoStatus = "---";
         }
         if (dados.status != "-Ausente-" || !dados.ausente) {
           dadosFilaAtendimentos[dados.idAgente].ausente = agora;
@@ -5095,8 +5085,9 @@
       itemlinhaExiste.style.background != aCor
     ) {
       itemStatus.textContent = dados.status;
-
       itemlinhaExiste.style.background = aCor;
+
+      AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
     }
 
     const itemAtendendo = document.getElementById(
@@ -5191,12 +5182,13 @@
           oUltimoAtendendo = index;
         }
 
-        if ((posicaoNova || posicaoNova == 0) && posicaoNova != index) {
+        // Hlog("posicaoNova: ",);
+
+        if (posicaoNova != index) {
           dadosFilaAtendimentos[item.idAgente].posicaoNova = index;
 
-          Hlog("posicaoNova: ", agente, "=", index);
+          //Hlog("posicaoNova: ", agente, "=", index);
 
-          AddOuAtuIindexdb(ChaveFilaAtendimentos, dadosFilaAtendimentos);
           reorganizou = 1;
         }
       });
