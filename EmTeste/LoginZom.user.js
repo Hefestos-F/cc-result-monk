@@ -4821,7 +4821,7 @@
 
       dadosFilaAtendimentos[agentId] = {
         ...dadosFilaAtendimentos[agentId],
-        idligacao: atendimento.engagementId,
+        idUltimoAtendimento: atendimento.engagementId,
         idAgente: agentId,
         agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
         status: "-Atendendo-",
@@ -4840,6 +4840,7 @@
         dadosFilaAtendimentos[id].tempoInicio = null;
         dadosFilaAtendimentos[id].ausente = null;
         atualizarOsClicks();
+        variavelLista.reorganizou = 0;
       }
     });
 
@@ -4849,27 +4850,67 @@
   function listarTempoDisponivelDoAgente(data) {
     if (!data?.result?.list?.length) return;
 
-    const agenteAdicionado = new Set();
-
     const listaAtendimentos = data.result.list;
 
     listaAtendimentos.forEach((atendimento) => {
+      const agentNames = atendimento.agentNames ?? [];
+      const agentIds = atendimento.agentIds ?? [];
+
+      const oIdAgente = agentIds[agentIds.length - 1];
+
+      if (!oIdAgente) return;
+
       const oAgente = nomeDoAgenteLimpo(
-        atendimento.agentNames[atendimento.agentNames.length - 1],
+        agentNames[agentNames.length - 1] ?? "",
       );
-      const oIdAgente = atendimento.agentIds[atendimento.agentIds.length - 1];
 
-      if (agenteAdicionado.has(oIdAgente)) return;
+      const idContato = atendimento.engagementId;
 
+      if (!idContato) return;
+
+      const tempoFim = atendimento.endTime;
+      const startTime = atendimento.startTime;
+
+      // Inicializar os dados do agente
       dadosFilaAtendimentos[oIdAgente] = {
         ...dadosFilaAtendimentos[oIdAgente],
-        idligacao: atendimento.engagementId,
+
         idAgente: oIdAgente,
         agente: oAgente,
-        tempoFim: atendimento.endTime,
+
+        ligacaoes: {
+          ...dadosFilaAtendimentos[oIdAgente]?.ligacaoes,
+        },
       };
 
-      agenteAdicionado.add(oIdAgente);
+      const dadosAgente = dadosFilaAtendimentos[oIdAgente];
+
+      // Registrar atendimento
+      dadosAgente.ligacaoes[idContato] = {
+        tempoInicio: startTime,
+        tempoFim: tempoFim,
+        idContato: idContato,
+      };
+
+      // Converter objeto em array
+      const dadosLigacoes = Object.values(dadosAgente.ligacaoes);
+
+      // Quantidade de atendimentos
+      dadosAgente.nAtendimento = dadosLigacoes.length;
+
+      if (dadosLigacoes.length > 0) {
+        // Ordenar pelo atendimento mais recente
+        const umaLista = dadosLigacoes.sort(
+          (a, b) => Number(b.tempoFim) - Number(a.tempoFim),
+        );
+
+        // Pegar o atendimento mais recente
+        const ultimoAtendimento = umaLista[0];
+
+        dadosAgente.tempoFim = ultimoAtendimento.tempoFim;
+
+        ultimoIdAtendimento = ultimoAtendimento.idContato;
+      }
     });
   }
 
@@ -4879,7 +4920,6 @@
     // Verifica se o elemento realmente existe antes de clicar para evitar erros
     if (tabClosed) {
       tabClosed.click();
-      variavelLista.abaAt = 0;
     } else {
       Herror("Elemento com ID 'tab-active' não foi encontrado.");
     }
@@ -4892,7 +4932,12 @@
         tabActive.click();
         setTimeout(() => {
           const paneActive = document.getElementById("pane-active");
-          if (paneActive) variavelLista.abaAt = 1;
+          if (paneActive) {
+            variavelLista.abaAt = 1;
+            setTimeout(() => {
+              variavelLista.abaAt = 0;
+            }, 2000);
+          }
         }, 500);
       } else {
         Herror("Elemento com ID 'tab-active' não foi encontrado.");
@@ -5047,7 +5092,7 @@
     }
 
     const atendendo = dados.tempoInicio ? 1 : 0;
-    if (variavelLista.reorganizou > 1 && variavelLista.abaAt) {
+    if (variavelLista.reorganizou > 3 && variavelLista.abaAt) {
       const novoAusente = posicao > variavelLista.ultimo;
 
       const oStatuseAusente = dados.status == "-Ausente-";
@@ -5197,7 +5242,7 @@
 
       if (reorganizou) {
         variavelLista.reorganizou = 0;
-      } else if (variavelLista.reorganizou < 2) {
+      } else if (variavelLista.reorganizou < 4) {
         variavelLista.reorganizou++;
       }
     }
