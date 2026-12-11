@@ -5089,6 +5089,14 @@
         aCaixaDaListaDisponivel.children[posicao],
         aCaixaDaListaDisponivel.children[dados.posicaoNova],
       );
+
+      if (
+        dados.status == "-Ausente-" &&
+        posicao > variavelLista.ultimo &&
+        variavelLista.Atendendo
+      ) {
+        dadosFilaAtendimentos[dados.idAgente].status = "---";
+      }
     }
 
     const atendendo = dados.tempoInicio ? 1 : 0;
@@ -5106,9 +5114,6 @@
         : dados.status;
 
       if (oNovoStatus == "-Ausente-") {
-        if (variavelLista.Atendendo && !novoAusente) {
-          //oNovoStatus = "---";
-        }
         if (dados.status != "-Ausente-" || !dados.ausente) {
           dadosFilaAtendimentos[dados.idAgente].ausente = agora;
         }
