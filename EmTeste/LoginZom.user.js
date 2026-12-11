@@ -4825,7 +4825,7 @@
         idAgente: agentId,
         agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
         status: "-Atendendo-",
-        tempoInicio: atendimento.startTime,
+        tempoInicio: atendimento.statusModifyTime,
       };
     });
 
