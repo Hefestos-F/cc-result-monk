@@ -420,6 +420,7 @@
   // Helpers
   const duracaoPrevistaPorStatus = (s) => {
     if (s.includes("Lanche")) return "00:20:00";
+    if (s.includes("Almoço")) return "01:00:00";
     if (s.includes("Descanso")) return "00:10:00";
     //if (s.includes("Disponivel")) return "00:00:30";
     return null;
@@ -1692,8 +1693,7 @@
   }
 
   function estouroDPause(agora) {
-    const botaoAlarmeInicial = document.getElementById("botaoAlarmeInicial");
-
+    // Verificar alteração do modo teste
     if (test.modoTeste != test.modoTesteAnt) {
       if (test.modoTeste) {
         test.pausalimitadaAntt = config.pausalimitada;
@@ -1701,11 +1701,11 @@
       } else {
         config.pausalimitada = test.pausalimitadaAntt;
       }
+
       test.modoTesteAnt = test.modoTeste;
     }
 
-    const botaoAlarmeInicialDisplay = botaoAlarmeInicial.style.display;
-
+    // Verificar estouro de pausa
     if (config.pausalimitada && config.notiEstouro && stt.Encontrado) {
       stt.Estouro = test.modoTeste
         ? test.Estouro
@@ -1718,50 +1718,57 @@
         contr("BotInicial", 1);
       }
 
+      // Iniciar alarme sonoro
       if (!stt.bipando && stt.Estouro && config.SomEstouro) {
         Hwarn("Estouro de pausa detectado");
+
         stt.bipando = 1;
 
         const [aano, mmes, ddia] = agora.data.split("-");
-        //Hlog(`teste de data aano"${aano}" mmes"${mmes}" ddia"${ddia}"`);
+
         tocarMusica(
-          mmes === "12" && ddia >= 10 && ddia <= 30
+          mmes === "12" && Number(ddia) >= 10 && Number(ddia) <= 30
             ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
       }
     }
-    if (
-      (stt.Estouro && botaoAlarmeInicialDisplay != "flex") ||
-      (!stt.Estouro && botaoAlarmeInicialDisplay != "none")
-    ) {
-      botaoAlarmeInicial.style.display = config.notiEstouro
-        ? stt.Estouro
-          ? "flex"
-          : "none"
-        : "none";
+
+    // Atualizar botão de alarme
+    const botaoAlarmeInicial = document.getElementById("botaoAlarmeInicial");
+
+    if (botaoAlarmeInicial) {
+      const novoDisplay = config.notiEstouro && stt.Estouro ? "flex" : "none";
+
+      if (botaoAlarmeInicial.style.display !== novoDisplay) {
+        botaoAlarmeInicial.style.display = novoDisplay;
+      }
     }
 
+    // Verificar encerramento do alarme
     if (stt.bipando) {
-      if (
+      const deveParar =
         !config.pausalimitada ||
         !stt.Estouro ||
         !config.SomEstouro ||
         !config.notiEstouro ||
         (!stt.Encontrado && !config.LogueManual) ||
         (stt.Encontrado &&
-          !["Descanso", "Lanche"].includes(stt.Status) &&
-          !test.modoTeste)
-      ) {
+          !["Descanso", "Lanche", "Almoço"].includes(stt.Status) &&
+          !test.modoTeste);
+
+      if (deveParar) {
         Hwarn(
-          "Estouro de pausa finalizado" + !stt.Encontrado
-            ? " status Perdido"
-            : "",
+          "Estouro de pausa finalizado" +
+            (!stt.Encontrado ? " status Perdido" : ""),
         );
+
         stt.Estouro = 0;
         stt.bipando = 0;
+
         pararMusica();
       }
+
       contr("botaoAlarmeInicial", 0);
       contr("BotInicial", 0);
     }
@@ -2010,42 +2017,6 @@
       duracaoContAtr.textContent = tempoEncurtado(
         calcularDuracao(AntFim.inicio, agora),
       );
-
-    /*
-    const HdPD1 = document.getElementById("HdP-D-1");
-    const HdPL1 = document.getElementById("HdP-L-1");
-    const HdPD2 = document.getElementById("HdP-D-2");
-
-    if (HdPD1 && HdPL1 && HdPD2) {
-      let ValorDescanso = 0;
-      let ndPausas = 0;
-      const FimTrab = {};
-
-      dadosdePausas.forEach((ty) => {
-        const pausa = ty?.pausa ?? "";
-        const duracao = ty?.duracao ?? 0;
-        const inicioHora = ty?.inicio?.hora ?? 0;
-        if (duracao) {
-          if (pausa === "Descanso" || pausa === "Lanche") {
-            ValorDescanso += converterParaSegundos(duracao);
-            FimTrab[pausa + ndPausas] = inicioHora;
-            ndPausas++;
-          } else if (pausa === "Particular") {
-            FimTrab[pausa + ndPausas] = inicioHora;
-            ndPausas++;
-          }
-        }
-      });
-      Hlog("FimTrab : ", FimTrab);
-
-      //HdPD1.textContent = agora.hora;
-
-      exibirHora(
-        (agora, 1, converterParaSegundos(TempoPausas.Falta) - ValorDescanso) /
-          ndPausas,
-      ).hora;
-    }
-    */
 
     Hodeb("Online : ", TempoPausas.Online);
     Hodeb("ContAtual : ", converterParaSegundos(TempoPausas.ContAtual));
@@ -4848,6 +4819,18 @@
   }
 
   function listarTempoDisponivelDoAgente(data) {
+    // Garantir que dadosFilaAtendimentos seja um objeto
+    if (
+      !dadosFilaAtendimentos ||
+      typeof dadosFilaAtendimentos !== "object" ||
+      Array.isArray(dadosFilaAtendimentos)
+    ) {
+      Hlog("dadosFilaAtendimentos inválido:", dadosFilaAtendimentos);
+
+      dadosFilaAtendimentos = {};
+    }
+
+    // Verificar dados da API
     if (!data?.result?.list?.length) return;
 
     const listaAtendimentos = data.result.list;
@@ -4871,19 +4854,20 @@
       const tempoFim = atendimento.endTime;
       const startTime = atendimento.startTime;
 
-      // Inicializar os dados do agente
-      dadosFilaAtendimentos[oIdAgente] = {
-        ...dadosFilaAtendimentos[oIdAgente],
+      // Recuperar dados anteriores do agente
+      const dadosAnteriores = dadosFilaAtendimentos[oIdAgente];
+
+      // Criar objeto local preservando dados anteriores
+      const dadosAgente = {
+        ...(dadosAnteriores ?? {}),
 
         idAgente: oIdAgente,
         agente: oAgente,
 
         ligacaoes: {
-          ...dadosFilaAtendimentos[oIdAgente]?.ligacaoes,
+          ...(dadosAnteriores?.ligacaoes ?? {}),
         },
       };
-
-      const dadosAgente = dadosFilaAtendimentos[oIdAgente];
 
       // Registrar atendimento
       dadosAgente.ligacaoes[idContato] = {
@@ -4892,7 +4876,7 @@
         idContato: idContato,
       };
 
-      // Converter objeto em array
+      // Converter ligações em array
       const dadosLigacoes = Object.values(dadosAgente.ligacaoes);
 
       // Quantidade de atendimentos
@@ -4900,16 +4884,28 @@
 
       if (dadosLigacoes.length > 0) {
         // Ordenar pelo atendimento mais recente
-        const umaLista = dadosLigacoes.sort(
-          (a, b) => Number(b.tempoFim) - Number(a.tempoFim),
-        );
+        dadosLigacoes.sort((a, b) => Number(b.tempoFim) - Number(a.tempoFim));
 
-        // Pegar o atendimento mais recente
-        const ultimoAtendimento = umaLista[0];
+        // Recuperar atendimento mais recente
+        const ultimoAtendimento = dadosLigacoes[0];
 
+        // Atualizar tempo do último atendimento
         dadosAgente.tempoFim = ultimoAtendimento.tempoFim;
 
+        // Atualizar ID do último atendimento
         ultimoIdAtendimento = ultimoAtendimento.idContato;
+      }
+
+      // Salvar dados atualizados
+      dadosFilaAtendimentos[oIdAgente] = dadosAgente;
+
+      // Diagnóstico caso o armazenamento falhe
+      if (dadosFilaAtendimentos[oIdAgente] === undefined) {
+        console.error("ERRO AO ARMAZENAR AGENTE:", {
+          oIdAgente,
+          dadosAgente,
+          dadosFilaAtendimentos,
+        });
       }
     });
   }
@@ -5089,6 +5085,14 @@
         aCaixaDaListaDisponivel.children[posicao],
         aCaixaDaListaDisponivel.children[dados.posicaoNova],
       );
+
+      if (
+        dados.status == "-Ausente-" &&
+        posicao > variavelLista.ultimo &&
+        variavelLista.Atendendo
+      ) {
+        dadosFilaAtendimentos[dados.idAgente].status = "---";
+      }
     }
 
     const atendendo = dados.tempoInicio ? 1 : 0;
@@ -5106,9 +5110,6 @@
         : dados.status;
 
       if (oNovoStatus == "-Ausente-") {
-        if (variavelLista.Atendendo && !novoAusente) {
-          //oNovoStatus = "---";
-        }
         if (dados.status != "-Ausente-" || !dados.ausente) {
           dadosFilaAtendimentos[dados.idAgente].ausente = agora;
         }

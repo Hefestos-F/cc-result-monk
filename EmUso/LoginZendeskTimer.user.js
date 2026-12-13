@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZendeskTimerChat
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      1.3.8.15
+// @version      1.3.8.16
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://smileshelp.zendesk.com/*
@@ -455,6 +455,7 @@
     // Helpers
     const duracaoPrevistaPorStatus = (s) => {
       if (s.includes("Lanche")) return "00:20:00";
+      if (s.includes("Almoço")) return "01:00:00";
       if (s.includes("Descanso")) return "00:10:00";
       //if (s.includes("Descanso")) return "00:00:30";
       return null;
@@ -1358,7 +1359,7 @@
       ? "Cumprido"
       : tempoEncurtado(TempoPausas.Falta);
 
-    const elimi = ["Descanso", "Lanche"].includes(OStt) ? 1 : 0;
+    const elimi = ["Descanso", "Lanche", "Almoço"].includes(OStt) ? 1 : 0;
 
     if ((config.pausalimitada && !elimi) || (!config.pausalimitada && elimi))
       config.pausalimitada = elimi;
