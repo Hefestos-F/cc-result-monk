@@ -2018,7 +2018,6 @@
         calcularDuracao(AntFim.inicio, agora),
       );
 
-
     Hodeb("Online : ", TempoPausas.Online);
     Hodeb("ContAtual : ", converterParaSegundos(TempoPausas.ContAtual));
     Hodeb("Falta : ", TempoPausas.Falta);
