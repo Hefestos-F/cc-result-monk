@@ -4780,42 +4780,59 @@
   }
 
   function listarAgentesAtendendo(data) {
-    if (!data?.result?.records) return;
+    if (!Array.isArray(data?.result?.records)) return;
 
     const listaAtendimentos = data.result.records;
     const idsAtendendoAgora = new Set();
 
-    // 1. Atualiza ou cria quem está atendendo agora (apenas 1 loop)
+    // 1. Atualiza ou cria quem está atendendo agora
     listaAtendimentos.forEach((atendimento) => {
-      const agentId = atendimento.agents[0].agentId;
-      idsAtendendoAgora.add(agentId);
+      const agente = atendimento?.agents?.[0];
+      const agentId = agente?.agentId;
+
+      if (!agentId) {
+        Hlog("⚠️ Atendimento sem agentId:", atendimento);
+        return;
+      }
+
+      idsAtendendoAgora.add(String(agentId));
 
       dadosFilaAtendimentos[agentId] = {
         ...dadosFilaAtendimentos[agentId],
         idUltimoAtendimento: atendimento.engagementId,
         idAgente: agentId,
-        agente: nomeDoAgenteLimpo(atendimento.agents[0].agentName),
+        agente: nomeDoAgenteLimpo(agente.agentName ?? ""),
         status: "-Atendendo-",
         tempoInicio: atendimento.statusModifyTime,
       };
     });
 
-    // 2. Limpa apenas quem estava atendendo e não está mais
-    Object.keys(dadosFilaAtendimentos).forEach((id) => {
-      if (
-        !idsAtendendoAgora.has(id) &&
-        (dadosFilaAtendimentos[id].tempoInicio ||
-          dadosFilaAtendimentos[id].status === "-Atendendo-")
-      ) {
-        dadosFilaAtendimentos[id].status = "---";
-        dadosFilaAtendimentos[id].tempoInicio = null;
-        dadosFilaAtendimentos[id].ausente = null;
-        atualizarOsClicks();
-        variavelLista.reorganizou = 0;
-      }
-    });
+    // 2. Evita limpar agentes quando existem registros sem identificação
+    const possuiAtendimentoSemAgente = listaAtendimentos.some(
+      (atendimento) => !atendimento?.agents?.[0]?.agentId,
+    );
 
-    variavelLista.Atendendo = listaAtendimentos.length > 0;
+    if (!possuiAtendimentoSemAgente) {
+      // 3. Limpa quem não está mais atendendo
+      Object.keys(dadosFilaAtendimentos).forEach((id) => {
+        const dados = dadosFilaAtendimentos[id];
+
+        if (
+          dados &&
+          !idsAtendendoAgora.has(id) &&
+          (dados.tempoInicio || dados.status === "-Atendendo-")
+        ) {
+          dados.status = "---";
+          dados.tempoInicio = null;
+          dados.ausente = null;
+
+          atualizarOsClicks();
+          variavelLista.reorganizou = 0;
+        }
+      });
+    }
+
+    variavelLista.Atendendo = idsAtendendoAgora.size > 0;
   }
 
   function listarTempoDisponivelDoAgente(data) {
@@ -4901,7 +4918,7 @@
 
       // Diagnóstico caso o armazenamento falhe
       if (dadosFilaAtendimentos[oIdAgente] === undefined) {
-        console.error("ERRO AO ARMAZENAR AGENTE:", {
+        Herror("ERRO AO ARMAZENAR AGENTE:", {
           oIdAgente,
           dadosAgente,
           dadosFilaAtendimentos,
@@ -5034,6 +5051,14 @@
       variavelLista.contagemClick++;
     }
   }
+
+  function clickProximo() {
+    const Next_page = document.querySelector('[aria-label="Next page"]');
+    if (!Next_page) return;
+    Next_page.click();
+  }
+
+  //variavelLista.maisDQO
 
   let VerificacaoDados = 1;
 
