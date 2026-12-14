@@ -45,6 +45,9 @@
     VoltarPad: 0,
     logueSalvo: 1,
     NomeAt: "",
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const stt = {

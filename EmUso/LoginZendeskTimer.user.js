@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZendeskTimerChat
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      1.3.8.17
+// @version      1.3.8.18
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://smileshelp.zendesk.com/*
@@ -15,7 +15,7 @@
 
 (function () {
   const config = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     logueEntreDatas: 0,
     pausalimitada: 0,
     LogueManual: 0,
@@ -27,10 +27,13 @@
     VoltarPad: 0,
     logueSalvo: 1,
     NomeAt: "",
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const configPadrao = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     logueEntreDatas: 0,
     pausalimitada: 0,
     LogueManual: 0,
@@ -42,6 +45,9 @@
     VoltarPad: 0,
     logueSalvo: 1,
     NomeAt: "",
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const stt = {
@@ -454,10 +460,11 @@
 
     // Helpers
     const duracaoPrevistaPorStatus = (s) => {
-      if (s.includes("Lanche")) return "00:20:00";
-      if (s.includes("Almoço")) return "01:00:00";
-      if (s.includes("Descanso")) return "00:10:00";
-      //if (s.includes("Descanso")) return "00:00:30";
+      //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
+      if (s.includes("Lanche")) return config.tempoLanche;
+      if (s.includes("Almoço")) return config.tempoAlmoco;
+      if (s.includes("Descanso")) return config.tempoDescanso;
+      //if (s.includes("Disponivel")) return "00:00:30";
       return null;
     };
 
