@@ -19,7 +19,7 @@
   if (VerIni) return;
 
   const config = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     ValorMetaTMA: 725,
     logueEntreDatas: 0,
     disponibilidade: 0,
@@ -49,10 +49,13 @@
     dBUG: 0,
     HistComp: 0,
     RetPausaAtual: 0,
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const configPadrao = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     ValorMetaTMA: 725,
     logueEntreDatas: 0,
     disponibilidade: 0,
@@ -82,6 +85,9 @@
     dBUG: 0,
     HistComp: 0,
     RetPausaAtual: 0,
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const stt = {
@@ -419,9 +425,10 @@
 
   // Helpers
   const duracaoPrevistaPorStatus = (s) => {
-    if (s.includes("Lanche")) return "00:20:00";
-    if (s.includes("Almoço")) return "01:00:00";
-    if (s.includes("Descanso")) return "00:10:00";
+    //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
+    if (s.includes("Lanche")) return config.tempoLanche;
+    if (s.includes("Almoço")) return config.tempoAlmoco;
+    if (s.includes("Descanso")) return config.tempoDescanso;
     //if (s.includes("Disponivel")) return "00:00:30";
     return null;
   };
@@ -4830,6 +4837,7 @@
           variavelLista.reorganizou = 0;
         }
       });
+      //variavelLista.maisDQO
     }
 
     variavelLista.Atendendo = idsAtendendoAgora.size > 0;
@@ -5058,8 +5066,6 @@
     Next_page.click();
   }
 
-  //variavelLista.maisDQO
-
   let VerificacaoDados = 1;
 
   function atualizaLinhas(dados, aCaixaDaListaDisponivel) {
@@ -5199,7 +5205,7 @@
         ? converterParaSegundos(exibirAHora(agora, 0, oAusente).hora)
         : 0;
 
-      const tempoQuarentaMinuto = converterParaSegundos("00:40:00");
+      const tempoQuarentaMinuto = converterParaSegundos("01:20:00");
 
       if (tempoDultimaLigacao > tempoQuarentaMinuto) {
         dadosFilaAtendimentos[dados.idAgente].status = "ig";

@@ -15,7 +15,7 @@
 
 (function () {
   const config = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     logueEntreDatas: 0,
     pausalimitada: 0,
     LogueManual: 0,
@@ -27,10 +27,13 @@
     VoltarPad: 0,
     logueSalvo: 1,
     NomeAt: "",
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
   };
 
   const configPadrao = {
-    TempoEscaladoHoras: "06:20:00", // Horário alvo do escalonado (HH:MM:SS)
+    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     logueEntreDatas: 0,
     pausalimitada: 0,
     LogueManual: 0,
@@ -454,9 +457,11 @@
 
     // Helpers
     const duracaoPrevistaPorStatus = (s) => {
-      if (s.includes("Lanche")) return "00:20:00";
-      if (s.includes("Descanso")) return "00:10:00";
-      //if (s.includes("Descanso")) return "00:00:30";
+      //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
+      if (s.includes("Lanche")) return config.tempoLanche;
+      if (s.includes("Almoço")) return config.tempoAlmoco;
+      if (s.includes("Descanso")) return config.tempoDescanso;
+      //if (s.includes("Disponivel")) return "00:00:30";
       return null;
     };
 
@@ -1358,7 +1363,7 @@
       ? "Cumprido"
       : tempoEncurtado(TempoPausas.Falta);
 
-    const elimi = ["Descanso", "Lanche"].includes(OStt) ? 1 : 0;
+    const elimi = ["Descanso", "Lanche", "Almoço"].includes(OStt) ? 1 : 0;
 
     if ((config.pausalimitada && !elimi) || (!config.pausalimitada && elimi))
       config.pausalimitada = elimi;
@@ -1375,7 +1380,7 @@
         //Hlog(`teste de data aano"${aano}" mmes"${mmes}" ddia"${ddia}"`);
         tocarMusica(
           mmes == "12" && ddia >= 10 && ddia <= 30
-            ? jingleBellsPremium
+            ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
       }
@@ -2174,7 +2179,7 @@
         opacity: 1;
         font-size: 12px;
         }
-      `;
+    `;
     }
 
     const caixa = document.createElement("div");
@@ -2193,23 +2198,6 @@
         border: 1px solid white;
         margin-left: 5px;
     `;
-
-    function odebb() {
-      const Codebb = criarCaixaSeg();
-      const Iodebb = criarLinhaTextoComBot2(
-        "Iodebb",
-        "Modo Debug",
-        config.dBUG,
-        () => {
-          config.dBUG = !config.dBUG;
-
-          atualizarVisual();
-          SalvandoVariConfig(1);
-        },
-      );
-      Codebb.append(Iodebb);
-      return Codebb;
-    }
 
     function criarCaixaSeg() {
       const caixa = document.createElement("div");
@@ -2597,7 +2585,6 @@
     }
 
     const CTimerCh = criarCaixaSeg();
-
     const TimerCh = criarLinhaTextoComBot2(
       "TimerCh",
       "Timer No Chat",
@@ -2612,7 +2599,6 @@
         atualizarVisual();
       },
     );
-
     CTimerCh.append(TimerCh);
 
     const IgEst = criarLinhaTextoComBot2(
@@ -2626,7 +2612,6 @@
         if (!config.notiEstouro) atualizarComoff(0, "cTMA", Ccor.Alerta);
       },
     );
-
     const IgEstSom = criarLinhaTextoComBot2(
       "SomEst",
       "Som",
@@ -2717,6 +2702,7 @@
         caixa.appendChild(
           ADDCaixaDAviso("Restaurar Config", () => {
             config.VoltarPad = 1;
+            stt.BuscaAg = 0;
             SalvandoVariConfig(1);
           }),
         );
@@ -2725,14 +2711,50 @@
       const caixaDeBotres = criarCaixaSeg();
       caixaDeBotres.append(BotaoResetT);
 
+      function funForcSalv() {
+        const CForcSalv = criarCaixaSeg();
+        const IForcSalv = criarLinhaTextoComBot2(
+          "IdIForcSalv",
+          "Forçar Novo Primeiro logue",
+          stt.ForceSalv,
+          () => {
+            stt.ForceSalv = !stt.ForceSalv;
+
+            atualizarVisual();
+            //SalvandoVariConfig(1);
+          },
+        );
+        CForcSalv.append(IForcSalv);
+        return CForcSalv;
+      }
+
+      function TimerEmTodos() {
+        const caixa = criarCaixaSeg();
+        const Linha = criarLinhaTextoComBot2(
+          "idIgMeu",
+          "Timer em todos",
+          stt.eMeuIg,
+          () => {
+            stt.eMeuIg = !stt.eMeuIg;
+
+            atualizarVisual();
+            SalvandoVariConfig(1);
+          },
+        );
+        caixa.append(Linha);
+        return caixa;
+      }
+
       const Cavancado = criarCaixaSeg();
       Cavancado.id = "Cavancado";
       Cavancado.style.padding = "0px 8px";
       Cavancado.append(
         criarSeparador(),
-        odebb(),
-        criarSeparador(),
         CBBancDa,
+        criarSeparador(),
+        funForcSalv(),
+        criarSeparador(),
+        TimerEmTodos(),
         criarSeparador(),
         ContModoTeste(),
         criarSeparador(),
@@ -2765,7 +2787,7 @@
       CIgEst,
       criarSeparador(),
       Cbotavan(),
-    )
+    );
 
     // Função auxiliar para criar linha com texto e bolinha
     function criarLinhaTextoComBot(idbola, texto) {
@@ -3379,43 +3401,47 @@
       const sustain = config.sustain || 0.4;
       const release = (config.release || 1.5) * parcial.dec;
 
-      // Cálculo correto dos tempos de transição
       const tempoAttack = now + attack;
-      const tempoDecay = tempoAttack + decay;
-      const tempoSustain = now + duracaoSegundos;
-      const tempoRelease = tempoSustain + release;
+      let tempoFimDoSom;
 
-      // Execução do Envelope de Volume (Garante curvas limpas sem estalos)
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
-      gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+      if (config.percussivo) {
+        // Modo Sino: Bate e já começa a morrer imediatamente
+        tempoFimDoSom = tempoAttack + release;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      } else {
+        // Modo Normal (Alarme)
+        const tempoDecay = tempoAttack + decay;
+        const tempoSustain = now + duracaoSegundos;
+        tempoFimDoSom = tempoSustain + release;
 
-      // Mantém o sustain estável e prepara a rampa exponencial sem conflito de tempo
-      gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
-      gain.gain.exponentialRampToValueAtTime(0.0001, tempoRelease);
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volumeMaximo, tempoAttack);
+        gain.gain.linearRampToValueAtTime(volumeMaximo * sustain, tempoDecay);
+        gain.gain.setValueAtTime(volumeMaximo * sustain, tempoSustain);
+        gain.gain.exponentialRampToValueAtTime(0.0001, tempoFimDoSom);
+      }
 
       // Conexões de Áudio
       osc.connect(gain);
       gain.connect(pan);
-      gain.connect(reverb); // Reverb em paralelo
-      pan.connect(audioCtx.destination); // Som direto em estéreo
+      gain.connect(reverb);
+      pan.connect(audioCtx.destination);
 
-      // Início e parada programada dos osciladores
+      // Início e parada programada
       osc.start(now);
       lfo.start(now);
-      osc.stop(tempoRelease);
-      lfo.stop(tempoRelease);
+      osc.stop(tempoFimDoSom);
+      lfo.stop(tempoFimDoSom);
 
-      // Registro para controle externo de parada
       asCofMus.osciladoresAtivos.push(osc);
 
-      // FAXINA DE MEMÓRIA (Essencial para não travar o navegador)
+      // Faxina de memória
       osc.onended = () => {
         asCofMus.osciladoresAtivos = asCofMus.osciladoresAtivos.filter(
           (o) => o !== osc,
         );
-
-        // Desconecta absolutamente tudo para liberar o Garbage Collector
         osc.disconnect();
         lfo.disconnect();
         lfoGain.disconnect();
@@ -3446,64 +3472,67 @@
   // MUSIC
   // =====================================
 
-  const jingleBellsPremium = {
+  const jingleBellsSinoPequeno = {
     config: {
+      percussivo: true,
       bpm: 180,
       oscType: "sine",
-      volume: 0.25, // Volume levemente aumentado pois frequências graves são menos audíveis
-      vibratoDepth: 2,
-      vibratoSpeed: 4,
-      attack: 0.01, // Ataque ligeiramente mais lento para evitar estalos no grave
-      decay: 0.3,
-      sustain: 0.4,
-      release: 2.5,
+      volume: 0.2, // Volume um pouco menor porque agudos soam mais altos ao ouvido
+      vibratoDepth: 0,
+      vibratoSpeed: 0,
+
+      // Envelope rápido e estalado de sino pequeno
+      attack: 0.001, // 1ms: toque instantâneo de metal leve
+      release: 1.1, // Cauda curta e limpa (não embola as notas rápidas)
+
+      // Parciais de metal leve/cristalino (sem graves pesados)
       parciais: [
-        { mult: 0.5, vol: 1.0, dec: 4.0 }, // Sub-grave reforçado
-        { mult: 1.0, vol: 0.9, dec: 3.0 }, // Frequência fundamental
-        { mult: 1.5, vol: 0.6, dec: 2.0 }, // Quinta harmônica para dar corpo
-        { mult: 2.0, vol: 0.4, dec: 1.5 }, // Oitava superior harmônica
-        { mult: 3.0, vol: 0.2, dec: 1.0 }, // Brilho discreto
+        { mult: 1.0, vol: 1.0, dec: 1.0 }, // Nota principal (cristalina)
+        { mult: 2.0, vol: 0.6, dec: 0.7 }, // Oitava acima (brilho doce)
+        { mult: 2.76, vol: 0.45, dec: 0.35 }, // Toque metálico agudo
+        { mult: 4.0, vol: 0.3, dec: 0.2 }, // Cintilância de sininho
+        { mult: 5.8, vol: 0.2, dec: 0.08 }, // Estalo inicial da batida ("tlim")
       ],
+
+      // Frequências duas oitavas acima (Região C6 - bem agudo e delicado)
       frequencias: {
-        C3: 130.81,
-        D3: 146.83,
-        E3: 164.81,
-        F3: 174.61,
-        G3: 196.0,
-        A3: 220.0,
-        B3: 246.94,
-        C4: 261.63,
+        C6: 1046.5,
+        D6: 1174.66,
+        E6: 1318.51,
+        F6: 1396.91,
+        G6: 1567.98,
+        A6: 1760.0,
+        B6: 1975.53,
+        C7: 2093.0,
       },
     },
     notas: [
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 2],
-      ["PAUSA", 0.4],
-      ["E3", 1],
-      ["G3", 1],
-      ["C3", 1],
-      ["D3", 1],
-      ["E3", 3],
-      ["PAUSA", 0.8],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["F3", 1],
-      ["E3", 1],
-      ["E3", 1],
-      ["E3", 0.5],
-      ["E3", 0.5],
-      ["G3", 1],
-      ["G3", 1],
-      ["F3", 1],
-      ["D3", 1],
-      ["C3", 3],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 2],
+      ["E6", 1],
+      ["G6", 1],
+      ["C6", 1],
+      ["D6", 1],
+      ["E6", 4],
+      ["F6", 1],
+      ["F6", 1],
+      ["F6", 1.5],
+      ["F6", 0.5],
+      ["F6", 1],
+      ["E6", 1],
+      ["E6", 1],
+      ["E6", 0.5],
+      ["E6", 0.5],
+      ["E6", 1],
+      ["D6", 1],
+      ["D6", 1],
+      ["E6", 1],
+      ["D6", 2],
+      ["G6", 2],
     ],
   };
 
