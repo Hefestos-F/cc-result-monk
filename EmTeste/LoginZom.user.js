@@ -109,6 +109,7 @@
     verificarDurac: 0,
     ContAnt: 0,
     UltDisp: 0,
+    maximoDeSom: null,
   };
 
   const test = {
@@ -1738,7 +1739,22 @@
             ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
+        iniciarTemporizador();
       }
+    }
+
+    function iniciarTemporizador() {
+      // 2. Cancela o timer anterior se ele ainda estiver rodando
+      if (stt.maximoDeSom) {
+        clearTimeout(stt.maximoDeSom);
+      }
+
+      // 3. Inicia o novo timer
+      stt.maximoDeSom = setTimeout(() => {
+        pararMusica();
+        Hlog("Som Parado!");
+        stt.maximoDeSom = null; // Apenas limpa a referência na memória
+      }, 300000);
     }
 
     // Atualizar botão de alarme

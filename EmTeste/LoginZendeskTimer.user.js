@@ -77,6 +77,7 @@
     eMeuIg: 0,
     PrimeiroEnc: 0,
     BuscaAg: 0,
+    maximoDeSom: null,
   };
 
   const TempoPausas = {
@@ -1380,14 +1381,29 @@
       if (!stt.bipando && stt.Estouro && config.SomEstouro && Estlogado) {
         stt.bipando = 1;
         const [aano, mmes, ddia] = agora.data.split("-");
-        //Hlog(`teste de data aano"${aano}" mmes"${mmes}" ddia"${ddia}"`);
+
         tocarMusica(
-          mmes == "12" && ddia >= 10 && ddia <= 30
+          mmes === "12" && Number(ddia) >= 10 && Number(ddia) <= 30
             ? jingleBellsSinoPequeno
             : alarmeBipsIntercalados,
         );
+        iniciarTemporizador();
       }
     }
+  }
+
+  function iniciarTemporizador() {
+    // 2. Cancela o timer anterior se ele ainda estiver rodando
+    if (stt.maximoDeSom) {
+      clearTimeout(stt.maximoDeSom);
+    }
+
+    // 3. Inicia o novo timer
+    stt.maximoDeSom = setTimeout(() => {
+      pararMusica();
+      Hlog("Som Parado!");
+      stt.maximoDeSom = null; // Apenas limpa a referência na memória
+    }, 300000);
   }
 
   function asFalhas() {
