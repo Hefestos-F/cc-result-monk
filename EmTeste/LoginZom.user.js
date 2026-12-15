@@ -4899,19 +4899,35 @@
     Hlog("🛑 Interceptador removido");
   }
 
+  const variavelLista = {
+    variavelListaInicial: 0,
+    Atendendo: 0,
+    reorganizou: 1,
+    contagemClick: 0,
+    abaAt: 0,
+    quantoEmFila: 0,
+  };
+
   function listarAgentesAtendendo(data) {
     if (!Array.isArray(data?.result?.records)) return;
 
     const listaAtendimentos = data.result.records;
     const idsAtendendoAgora = new Set();
+    const emFila = [];
 
     // 1. Atualiza ou cria quem está atendendo agora
     listaAtendimentos.forEach((atendimento) => {
       const agente = atendimento?.agents?.[0];
       const agentId = agente?.agentId;
+      const idLigacao = atendimento.engagementId;
 
       if (!agentId) {
-        Hlog("⚠️ Atendimento sem agentId:", atendimento);
+        //Hlog("⚠️ Atendimento sem agentId:", atendimento);
+
+        if (emFila.includes(idLigacao)) return;
+
+        emFila.push(idLigacao);
+
         return;
       }
 
@@ -4919,13 +4935,17 @@
 
       dadosFilaAtendimentos[agentId] = {
         ...dadosFilaAtendimentos[agentId],
-        idUltimoAtendimento: atendimento.engagementId,
+        idUltimoAtendimento: idLigacao,
         idAgente: agentId,
         agente: nomeDoAgenteLimpo(agente.agentName ?? ""),
         status: "-Atendendo-",
         tempoInicio: atendimento.statusModifyTime,
       };
     });
+
+    if (emFila.length != variavelLista.quantoEmFila) {
+      variavelLista.quantoEmFila = emFila.length;
+    }
 
     // 2. Evita limpar agentes quando existem registros sem identificação
     const possuiAtendimentoSemAgente = listaAtendimentos.some(
@@ -5093,6 +5113,8 @@
     });
   }
 
+  const acaoClickIme = {};
+
   function atualizarOsClicks() {
     const tabClosed = document.getElementById("tab-closed");
 
@@ -5100,20 +5122,23 @@
     if (tabClosed) {
       tabClosed.click();
     } else {
-      Herror("Elemento com ID 'tab-active' não foi encontrado.");
+      Herror("Elemento com ID 'tab-closed' não foi encontrado.");
     }
 
-    setTimeout(() => {
+    if (acaoClickIme.a) clearTimeout(acaoClickIme.a);
+    acaoClickIme.a = setTimeout(() => {
       const tabActive = document.getElementById("tab-active");
 
       // Verifica se o elemento realmente existe antes de clicar para evitar erros
       if (tabActive) {
         tabActive.click();
-        setTimeout(() => {
+        if (acaoClickIme.b) clearTimeout(acaoClickIme.b);
+        acaoClickIme.b = setTimeout(() => {
           const paneActive = document.getElementById("pane-active");
           if (paneActive) {
             variavelLista.abaAt = 1;
-            setTimeout(() => {
+            if (acaoClickIme.c) clearTimeout(acaoClickIme.c);
+            acaoClickIme.c = setTimeout(() => {
               variavelLista.abaAt = 0;
             }, 2000);
           }
@@ -5123,14 +5148,6 @@
       }
     }, 2000);
   }
-
-  const variavelLista = {
-    variavelListaInicial: 0,
-    Atendendo: 0,
-    reorganizou: 1,
-    contagemClick: 0,
-    abaAt: 0,
-  };
 
   const estadoAnterior = {};
   const dadosFilaAtendimentosComparativo = {};
@@ -5202,6 +5219,8 @@
         align-items: center;
         margin-bottom: 10px;
       `;
+
+    //const aCaixaDaLista = criarDiv();
 
     opai.prepend(aCaixaDaLista);
 
