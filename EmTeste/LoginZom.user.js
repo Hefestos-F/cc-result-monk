@@ -2997,6 +2997,99 @@
       return DoisP;
     }
 
+    //config.tempoLanche
+    //config.tempoDescanso
+    //config.tempoAlmoco
+
+    function caixaDeTempoPausas() {
+      function TempoPausas(pausa) {
+        const horaInputCai = document.createElement("div");
+        horaInputCai.style.cssText = `
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        `;
+        const SalvarHora = criarBotSalv("Salvar");
+        SalvarHora.style.marginLeft = "5px";
+        SalvarHora.addEventListener("click", function () {
+          salvarHorario();
+          SalvandoVariConfig(1);
+        });
+        const horaInputCaiHM = document.createElement("div");
+        horaInputCaiHM.style.cssText = `display: flex; align-items: center;`;
+        const [horasS, minutosS, segundosS] = config[pausa]
+          .split(":")
+          .map(Number);
+        const horaInputTE = entradatempo(
+          "HoraEsc",
+          1,
+          String(horasS).padStart(2, "0"),
+        );
+        const minuInputTE = entradatempo(
+          "MinuEsc",
+          0,
+          String(minutosS).padStart(2, "0"),
+        );
+
+        function salvarHorario() {
+          const hora = parseInt(
+            horaInputTE.value == ""
+              ? horaInputTE.placeholder
+              : horaInputTE.value,
+          );
+          const minuto = parseInt(
+            minuInputTE.value == ""
+              ? minuInputTE.placeholder
+              : minuInputTE.value,
+          );
+
+          const horaFormatada = String(hora).padStart(2, "0");
+          const minutoFormatado = String(minuto).padStart(2, "0");
+          const segundos = "00";
+
+          const horarioFormatado = `${horaFormatada}:${minutoFormatado}:${segundos}`;
+
+          // Salva na variável
+          config[pausa] = horarioFormatado;
+
+          horaInputTE.value = "";
+          minuInputTE.value = "";
+          horaInputTE.placeholder = horaFormatada;
+          minuInputTE.placeholder = minutoFormatado;
+        }
+        horaInputCaiHM.append(horaInputTE, doispontos(), minuInputTE);
+        horaInputCai.append(horaInputCaiHM, SalvarHora);
+
+        return horaInputCai;
+      }
+
+      const unitres = document.createElement("div");
+      unitres.id = "unitres";
+      unitres.style.cssText = `
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      `;
+
+      function retTitle(title) {
+        const textTitle = document.createElement("div");
+        textTitle.textContent = title;
+        return textTitle;
+      }
+
+      unitres.append(
+        retTitle("Lanche"),
+        TempoPausas("tempoLanche"),
+        retTitle("Descanso"),
+        TempoPausas("tempoDescanso"),
+        retTitle("Almoço"),
+        TempoPausas("tempoAlmoco"),
+      );
+
+      const a = CaixaDeOcultar(criarBotSalv("Pausas"), unitres);
+      return a;
+    }
+
     function ContTempEsc() {
       const horaInputCai = document.createElement("div");
       horaInputCai.style.cssText = `
@@ -3051,7 +3144,7 @@
       horaInputCaiHM.append(horaInputTE, doispontos(), minuInputTE);
       horaInputCai.append(horaInputCaiHM, SalvarHora);
 
-      const a = CaixaDeOcultar(criarBotSalv("Tempo Escalado"), horaInputCai);
+      const a = CaixaDeOcultar(criarBotSalv("Escalado"), horaInputCai);
       return a;
     }
 
@@ -3612,7 +3705,11 @@
       criarSeparador(),
       ContlogueManual(),
       criarSeparador(),
+      caixaDeTempoPausas(),
+      criarSeparador(),
       CIgEst,
+      criarSeparador(),
+      caixaDeTempoPausas(),
       criarSeparador(),
       modoCalculo(),
       criarSeparador(),
@@ -4910,6 +5007,23 @@
         },
       };
 
+      if (dadosAnteriores && !Object.hasOwn(dadosAgente.ligacaoes, idContato)) {
+        if (
+          dadosAgente.tempoFim != null &&
+          Number(dadosAgente.tempoFim) < Number(tempoFim)
+        ) {
+          dadosAgente.status = "---";
+          dadosAgente.ausente = null;
+
+          Hlog("Ausência removida por nova ligação:", {
+            agente: oAgente,
+            idContato,
+            tempoFimAnterior: dadosAgente.tempoFim,
+            tempoFimNovo: tempoFim,
+          });
+        }
+      }
+
       // Registrar atendimento
       dadosAgente.ligacaoes[idContato] = {
         tempoInicio: startTime,
@@ -4930,7 +5044,35 @@
         // Recuperar atendimento mais recente
         const ultimoAtendimento = dadosLigacoes[0];
 
-        // Atualizar tempo do último atendimento
+        // Limite de 48 horas
+        const limite48h = Date.now() - 48 * 60 * 60 * 1000;
+
+        const inicioDoDia = new Date().setHours(0, 0, 0, 0);
+
+        const oSubstituto = {};
+
+        let novoNAtendimento = 0;
+
+        dadosLigacoes.forEach((ligacao) => {
+          // Ignorar ligações com mais de 48 horas
+          if (Number(ligacao.tempoFim) < limite48h) {
+            return;
+          }
+          if (Number(ligacao.tempoFim) > inicioDoDia) {
+            novoNAtendimento++;
+          }
+
+          // Preservar o ID original da ligação
+          oSubstituto[ligacao.idContato] = ligacao;
+        });
+
+        // Substituir ligações antigas pelas recentes
+        dadosAgente.ligacaoes = oSubstituto;
+
+        // Atualizar quantidade de ligações
+        dadosAgente.nAtendimento = novoNAtendimento;
+
+        // Preservar o último atendimento conhecido
         dadosAgente.tempoFim = ultimoAtendimento.tempoFim;
 
         // Atualizar ID do último atendimento
