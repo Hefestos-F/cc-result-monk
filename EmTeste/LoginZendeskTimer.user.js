@@ -14,37 +14,24 @@
 // ==/UserScript==
 
 (function () {
+  let configUser = {};
+
   const config = {
-    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     logueEntreDatas: 0,
     pausalimitada: 0,
-    LogueManual: 0,
-    SomEstouro: 1,
-    notiEstouro: 1,
-    OBS_ATIVO: 1,
     TesteHora: 0,
     valorTeste: "-03:00",
     VoltarPad: 0,
-    logueSalvo: 1,
     NomeAt: "",
-    tempoLanche: "01:00:00",
-    tempoDescanso: "00:10:00",
-    tempoAlmoco: "01:00:00",
   };
 
-  const configPadrao = {
+  const configUserPadrao = {
     TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
-    logueEntreDatas: 0,
-    pausalimitada: 0,
     LogueManual: 0,
     SomEstouro: 1,
     notiEstouro: 1,
     OBS_ATIVO: 1,
-    TesteHora: 0,
-    valorTeste: "-03:00",
-    VoltarPad: 0,
     logueSalvo: 1,
-    NomeAt: "",
     tempoLanche: "01:00:00",
     tempoDescanso: "00:10:00",
     tempoAlmoco: "01:00:00",
@@ -196,6 +183,31 @@
   }
   function Hinfo(...args) {
     console.info(PreFixo, ...args);
+  }
+
+  function verConfig() {
+    function combinar(padrao, usuario) {
+      const resultado = { ...padrao };
+
+      for (const chave of Object.keys(usuario)) {
+        if (
+          resultado[chave] !== null &&
+          usuario[chave] !== null &&
+          typeof resultado[chave] === "object" &&
+          typeof usuario[chave] === "object" &&
+          !Array.isArray(resultado[chave]) &&
+          !Array.isArray(usuario[chave])
+        ) {
+          resultado[chave] = combinar(resultado[chave], usuario[chave]);
+        } else {
+          resultado[chave] = usuario[chave];
+        }
+      }
+
+      return resultado;
+    }
+
+    return combinar(configUserPadrao, configUser);
   }
 
   // ========= CONFIG =========
@@ -461,10 +473,10 @@
 
     // Helpers
     const duracaoPrevistaPorStatus = (s) => {
-      //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
-      if (s.includes("Lanche")) return config.tempoLanche;
-      if (s.includes("Almoço")) return config.tempoAlmoco;
-      if (s.includes("Descanso")) return config.tempoDescanso;
+      //verConfig().tempoLanche /  verConfig().tempoAlmoco / verConfig().tempoDescanso
+      if (s.includes("Lanche")) return verConfig().tempoLanche;
+      if (s.includes("Almoço")) return verConfig().tempoAlmoco;
+      if (s.includes("Descanso")) return verConfig().tempoDescanso;
       //if (s.includes("Disponivel")) return "00:00:30";
       return null;
     };
@@ -555,7 +567,7 @@
       y = 1;
     }
 
-    const b = exibirHora(dadosPrimLogue, 1, config.TempoEscaladoHoras);
+    const b = exibirHora(dadosPrimLogue, 1, verConfig().TempoEscaladoHoras);
 
     config.logueEntreDatas = dadosPrimLogue.data !== b.data ? 1 : 0;
     if (!config.logueEntreDatas && dadosPrimLogue.data !== as.data) {
@@ -601,9 +613,9 @@
     ) {
       dadosLogueManu = agora;
       AddOuAtuIindexdb(ChavelogueManu, dadosLogueManu);
-      config.LogueManual = 0;
+      configUser.LogueManual = 0;
       SalvandoVariConfig(1);
-      Hlog(`config.LogueManual 0`);
+      Hlog(`verConfig().LogueManual 0`);
     }
   }
 
@@ -1079,7 +1091,7 @@
 
     //Hlog(`Logou:${JSON.stringify(Logou)}`);
 
-    const Saida = exibirHora(LogouCalc, 1, config.TempoEscaladoHoras);
+    const Saida = exibirHora(LogouCalc, 1, verConfig().TempoEscaladoHoras);
 
     //Hlog(`Saida:${JSON.stringify(Saida)}`);
     //Hlog(`agora:${JSON.stringify(agora)}`);
@@ -1100,7 +1112,7 @@
   setInterval(oLoop, 1000);
 
   function oLoop() {
-    if (config.OBS_ATIVO) AtualizarTimerChat();
+    if (verConfig().OBS_ATIVO) AtualizarTimerChat();
     const time = document.getElementById("vTMA");
     const titulo = document.getElementById("tTMA");
     const tLogou = document.getElementById("tLogou");
@@ -1120,14 +1132,14 @@
       if (
         !config.pausalimitada ||
         !stt.Estouro ||
-        !config.SomEstouro ||
-        !config.notiEstouro ||
-        (!stt.Encontrado && !config.LogueManual) ||
+        !verConfig().SomEstouro ||
+        !verConfig().notiEstouro ||
+        (!stt.Encontrado && !verConfig().LogueManual) ||
         !Estlogado
       ) {
         Hwarn(
           "Estouro de pausa finalizado" +
-            (!stt.Encontrado && !config.LogueManual)
+            (!stt.Encontrado && !verConfig().LogueManual)
             ? " status Perdido"
             : "",
         );
@@ -1140,9 +1152,9 @@
 
     if (!time || !titulo || !vLogou || !vSaida || !vLogado || !vFalta) return;
 
-    if (config.LogueManual !== stt.LogueManual) {
-      tLogou.textContent = config.LogueManual ? "logou:M" : "logou:";
-      stt.LogueManual = config.LogueManual;
+    if (verConfig().LogueManual !== stt.LogueManual) {
+      tLogou.textContent = verConfig().LogueManual ? "logou:M" : "logou:";
+      stt.LogueManual = verConfig().LogueManual;
     }
 
     const agora = gerarDataHora();
@@ -1173,7 +1185,7 @@
     });
 
     titulo.textContent = stt.Encontrado
-      ? dadosPrimLogue === "-?-" && !config.LogueManual
+      ? dadosPrimLogue === "-?-" && !verConfig().LogueManual
         ? "Sem login"
         : DDPausa.NdeIdAtivo === 0 && DDPausa.statusAtual === "Online"
           ? "Disponivel"
@@ -1210,7 +1222,7 @@
     if (!InfoV) {
     } else if (
       stt.Encontrado ||
-      config.LogueManual ||
+      verConfig().LogueManual ||
       stt.AbaPausas ||
       stt.AbaConfig
     ) {
@@ -1231,13 +1243,13 @@
         "SepCVal4",
         "cFalta",
       ],
-      stt.Encontrado || config.LogueManual,
+      stt.Encontrado || verConfig().LogueManual,
     );
     verificarMouse(
       ["SepCVal2"],
-      config.LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
+      verConfig().LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
     );
-    verificarMouse(["cTMA"], !config.LogueManual || stt.Encontrado);
+    verificarMouse(["cTMA"], !verConfig().LogueManual || stt.Encontrado);
 
     verificarMouse(["SepCVal5", "cDataX"], config.TesteHora);
 
@@ -1253,7 +1265,7 @@
 
     time.textContent = !stt.Encontrado
       ? "Encontrado"
-      : dadosPrimLogue === "-?-" && !config.LogueManual
+      : dadosPrimLogue === "-?-" && !verConfig().LogueManual
         ? "Inicial"
         : arme
           ? tempoEncurtado(arme)
@@ -1264,9 +1276,9 @@
 
     let DadosAlterPrimLogue = dadosPrimLogue !== "-?-" ? dadosPrimLogue : agora;
 
-    const Logou = config.LogueManual
+    const Logou = verConfig().LogueManual
       ? dadosLogueManu
-      : config.logueSalvo
+      : verConfig().logueSalvo
         ? DadosAlterPrimLogue
         : 0;
 
@@ -1292,7 +1304,7 @@
       //Hlog(`DadosAlterPrimLogue:${JSON.stringify(DadosAlterPrimLogue)}`);
 
       if (
-        (!config.LogueManual &&
+        (!verConfig().LogueManual &&
           compararDatas(DadosAlterPrimLogue, newlog) &&
           DDPausa.statusAtual &&
           !["Offline", "---", ""].includes(DDPausa.statusAtual)) ||
@@ -1328,7 +1340,7 @@
       AsMud.Saida = TempoPausas.Saida;
     }
 
-    if (!config.LogueManual) {
+    if (!verConfig().LogueManual) {
       if (
         !DDPausa.inicioUltimaP ||
         !DDPausa.inicioUltimaP.data ||
@@ -1374,11 +1386,11 @@
 
     //Hlog(`elimi: ${elimi}`);
 
-    if (config.pausalimitada && config.notiEstouro) {
+    if (config.pausalimitada && verConfig().notiEstouro) {
       stt.Estouro = compararDatas(agora, TempoPausas.Estouro);
       atualizarComoff(stt.Estouro, "cTMA", Ccor.Alerta);
 
-      if (!stt.bipando && stt.Estouro && config.SomEstouro && Estlogado) {
+      if (!stt.bipando && stt.Estouro && verConfig().SomEstouro && Estlogado) {
         stt.bipando = 1;
         const [aano, mmes, ddia] = agora.data.split("-");
 
@@ -2101,11 +2113,10 @@
     return minhaCaixa;
   }
 
-  async function SalvandoVariConfig(modo = 0) {
+  async function SalvandoVariConfig(modo) {
     if (config.VoltarPad) {
-      for (const chave in configPadrao) {
-        config[chave] = configPadrao[chave];
-      }
+      configUser = {};
+
       for (const chave in CorPad) {
         Ccor[chave] = CorPad[chave];
       }
@@ -2116,13 +2127,6 @@
         stt.AbaConfig = 0;
       }
     }
-
-    const AsVari = {
-      DDPausa: { ...DDPausa },
-      Ccor: { ...Ccor },
-      TempoPausas: { ...TempoPausas },
-      config: { ...config },
-    };
 
     /**
      * aplicarConfiguracao - aplica dados de configuração aos objetos globais
@@ -2146,13 +2150,27 @@
         a("dados.config", dados.config);
       }
 
+      if (dados.configUser) {
+        Object.assign(configUser, dados.configUser);
+        a("dados.configUser", dados.configUser);
+      }
+
       function a(b, c) {
         Hlog(`Recuperado ${b}: ${JSON.stringify(c)}`);
       }
     }
 
-    if (modo && stt.GetInicial) {
+    if (modo) {
+      const AsVari = {
+        DDPausa: { ...DDPausa },
+        Ccor: { ...Ccor },
+        TempoPausas: { ...TempoPausas },
+        config: { ...config },
+        configUser: { ...configUser },
+      };
+
       await AddOuAtuIindexdb(ChaveConfig, AsVari);
+
       Hlog(`Salvo ${ChaveConfig}: ${JSON.stringify(AsVari)}`);
     } else {
       aplicarConfiguracao(dadosSalvosConfi);
@@ -2305,8 +2323,9 @@
       });
       const horaInputCaiHM = document.createElement("div");
       horaInputCaiHM.style.cssText = `display: flex; align-items: center;`;
-      const [horasS, minutosS, segundosS] =
-        config.TempoEscaladoHoras.split(":").map(Number);
+      const [horasS, minutosS, segundosS] = verConfig()
+        .TempoEscaladoHoras.split(":")
+        .map(Number);
       const horaInputTE = entradatempo(
         "HoraEsc",
         1,
@@ -2329,9 +2348,9 @@
         const horarioFormatado = `${horaFormatada}:${minutoFormatado}:${segundos}`;
 
         // Salva na variável
-        config.TempoEscaladoHoras = horarioFormatado;
+        configUser.TempoEscaladoHoras = horarioFormatado;
 
-        Hlog("config.TempoEscaladoHoras Mudou");
+        Hlog("configUser.TempoEscaladoHoras Mudou");
         SalvandoVariConfig(1);
 
         horaInputTE.value = "";
@@ -2435,10 +2454,10 @@
 
       const logueManualC = criarBotaoSlide2(
         "LogManu",
-        config.LogueManual,
+        verConfig().LogueManual,
         () => {
-          config.LogueManual = !config.LogueManual;
-          if (config.LogueManual) {
+          configUser.LogueManual = !verConfig().LogueManual;
+          if (verConfig().LogueManual) {
             const [horasIm, minutosIm] =
               TempoPausas.Logou.split(":").map(Number);
             if (horaInputlogueManual.value === "")
@@ -2607,9 +2626,9 @@
     const TimerCh = criarLinhaTextoComBot2(
       "TimerCh",
       "Timer No Chat",
-      config.OBS_ATIVO,
+      verConfig().OBS_ATIVO,
       () => {
-        if (config.OBS_ATIVO) {
+        if (verConfig().OBS_ATIVO) {
           desligarBootstrapEMonitoramento();
         } else {
           retomarObservacao();
@@ -2623,20 +2642,20 @@
     const IgEst = criarLinhaTextoComBot2(
       "NotEst",
       "Notificar Estouro",
-      config.notiEstouro,
+      verConfig().notiEstouro,
       () => {
-        config.notiEstouro = !config.notiEstouro;
+        configUser.notiEstouro = !verConfig().notiEstouro;
         atualizarVisual();
 
-        if (!config.notiEstouro) atualizarComoff(0, "cTMA", Ccor.Alerta);
+        if (!verConfig().notiEstouro) atualizarComoff(0, "cTMA", Ccor.Alerta);
       },
     );
     const IgEstSom = criarLinhaTextoComBot2(
       "SomEst",
       "Som",
-      config.SomEstouro,
+      verConfig().SomEstouro,
       () => {
-        config.SomEstouro = !config.SomEstouro;
+        configUser.SomEstouro = !verConfig().SomEstouro;
         atualizarVisual();
       },
     );
@@ -2673,9 +2692,9 @@
       const item1Modos = criarLinhaTextoComBot2(
         "logueSalvo",
         "Primeiro Logue",
-        config.logueSalvo,
+        verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
         },
       );
@@ -2683,9 +2702,9 @@
       const item2Modos = criarLinhaTextoComBot2(
         "Recalc",
         "Recalcular",
-        !config.logueSalvo,
+        !verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
         },
       );
@@ -3039,13 +3058,13 @@
     if (CaiDPa) CaiDPa.style.backgroundColor = Ccor.Config;
 
     [
-      ["TimerCh", config.OBS_ATIVO],
-      ["LogManu", config.LogueManual],
+      ["TimerCh", verConfig().OBS_ATIVO],
+      ["LogManu", verConfig().LogueManual],
       ["TFuso", config.TesteHora],
-      ["NotEst", config.notiEstouro],
-      ["logueSalvo", config.logueSalvo],
-      ["Recalc", !config.logueSalvo],
-      ["SomEst", config.SomEstouro],
+      ["NotEst", verConfig().notiEstouro],
+      ["logueSalvo", verConfig().logueSalvo],
+      ["Recalc", !verConfig().logueSalvo],
+      ["SomEst", verConfig().SomEstouro],
       ["IdIForcSalv", stt.ForceSalv],
       ["idIgMeu", stt.eMeuIg],
     ].forEach(([g, t]) => {
@@ -4359,7 +4378,7 @@
       }
       if (!tablist) {
         const t = document.querySelector(SELECTOR);
-        if (t && config.OBS_ATIVO) {
+        if (t && verConfig().OBS_ATIVO) {
           // respeite a flag
           tablist = conectarNoTablist(t);
           try {
@@ -4387,7 +4406,7 @@
 
     // Debounce do sync (evita tempestade de eventos)
     const syncDebounced = debounce(() => {
-      if (!config.OBS_ATIVO) return;
+      if (!verConfig().OBS_ATIVO) return;
       try {
         SincronizarTicketsObservados();
       } catch (e) {
@@ -4417,7 +4436,7 @@
     }
 
     tooltipObserver = new MutationObserver((mutations) => {
-      if (!config.OBS_ATIVO) return;
+      if (!verConfig().OBS_ATIVO) return;
 
       for (const m of mutations) {
         if (m.type !== "childList") continue;
@@ -4486,7 +4505,7 @@
 
   function desligarBootstrapEMonitoramento(motivo = "desligado manualmente") {
     // 1) Bloqueia novas conexões durante a limpeza
-    config.OBS_ATIVO = false;
+    configUser.OBS_ATIVO = false;
 
     // 2) Desconecta observers "globais"
     __safeDisconnect(tooltipObserver); // criado em iniciarObservacaoTooltip
@@ -4520,7 +4539,7 @@
   }
 
   function retomarObservacao(motivo = "retomado") {
-    config.OBS_ATIVO = true;
+    configUser.OBS_ATIVO = true;
 
     // Recria o observer do tablist se o elemento existir
     const t = document.querySelector('[data-test-id="header-tablist"]');
