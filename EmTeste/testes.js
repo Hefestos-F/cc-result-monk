@@ -1008,7 +1008,6 @@ const b = { data: "2026-09-08", hora: "08:00:00" };
 
 const hora = exibirAHora(a, 0, b).hora;
 
-
 console.log(`Hora: ${hora} / Segundos: ${converterParaSegundos(hora)}`);
 
 function tempoEncurtado(input) {
@@ -1571,3 +1570,28 @@ const aCaixaDaListaDisponivel = document.getElementById(
 );
 
 const a = aCaixaDaListaDisponivel.children[0].textContent;
+
+const config = {
+  ValorMetaTMA: 725,
+  logueEntreDatas: 0,
+};
+
+const configp = {
+  ValorMetaTMA: 725,
+  logueEntreDatas: 0,
+  disponibilidade: 0,
+  pausalimitada: 0,
+  LogueManual: null,
+  posicaoH: {
+    top: "34px",
+    right: "106px",
+    left: "",
+  },
+};
+
+function verConfig(qual) {
+  if (config[qual] != undefined) return config[qual];
+  return configp[qual];
+}
+
+verConfig("posicaoH");

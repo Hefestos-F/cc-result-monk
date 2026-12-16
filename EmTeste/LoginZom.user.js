@@ -18,59 +18,31 @@
   const VerIni = document.getElementById("BotInicial");
   if (VerIni) return;
 
-  const config = {
+  let configUser = {};
+
+  const configUserPadrao = {
     TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
+    MetaTMA: 1,
     ValorMetaTMA: 725,
-    logueEntreDatas: 0,
-    disponibilidade: 0,
-    pausalimitada: 0,
+    tempoLanche: "01:00:00",
+    tempoDescanso: "00:10:00",
+    tempoAlmoco: "01:00:00",
+    FaixaVerti: 1,
     LogueManual: 0,
     logueSalvo: 1,
     SomEstouro: 1,
     notiEstouro: 1,
-    OBS_ATIVO: 1,
-    TesteHora: 0,
-    VoltarPad: 0,
-    LadoBot: 0,
-    LadoBotAnterior: 0,
-    MetaTMA: 1,
-    FaixaVerti: 1,
-    TolerOff: 40,
-    posicaoH: {
-      top: "34px",
-      right: "106px",
-      left: "",
-    },
-    posicaoV: {
-      top: "260px",
-      right: "0px",
-      left: "",
-    },
     dBUG: 0,
-    HistComp: 0,
-    RetPausaAtual: 0,
-    tempoLanche: "01:00:00",
-    tempoDescanso: "00:10:00",
-    tempoAlmoco: "01:00:00",
   };
 
-  const configPadrao = {
-    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
-    ValorMetaTMA: 725,
+  const config = {
     logueEntreDatas: 0,
     disponibilidade: 0,
     pausalimitada: 0,
-    LogueManual: 0,
-    logueSalvo: 1,
-    SomEstouro: 1,
-    notiEstouro: 1,
     OBS_ATIVO: 1,
-    TesteHora: 0,
     VoltarPad: 0,
     LadoBot: 0,
     LadoBotAnterior: 0,
-    MetaTMA: 1,
-    FaixaVerti: 1,
     TolerOff: 40,
     posicaoH: {
       top: "34px",
@@ -82,12 +54,8 @@
       right: "0px",
       left: "",
     },
-    dBUG: 0,
     HistComp: 0,
     RetPausaAtual: 0,
-    tempoLanche: "01:00:00",
-    tempoDescanso: "00:10:00",
-    tempoAlmoco: "01:00:00",
   };
 
   const stt = {
@@ -220,10 +188,35 @@
     console.error(PreFixo, ...args);
   }
   function Hodeb(...args) {
-    if (config.dBUG) console.debug(PreFixo, ...args);
+    if (verConfig().dBUG) console.debug(PreFixo, ...args);
   }
   function Hinfo(...args) {
     console.info(PreFixo, ...args);
+  }
+
+  function verConfig() {
+    function combinar(padrao, usuario) {
+      const resultado = { ...padrao };
+
+      for (const chave of Object.keys(usuario)) {
+        if (
+          resultado[chave] !== null &&
+          usuario[chave] !== null &&
+          typeof resultado[chave] === "object" &&
+          typeof usuario[chave] === "object" &&
+          !Array.isArray(resultado[chave]) &&
+          !Array.isArray(usuario[chave])
+        ) {
+          resultado[chave] = combinar(resultado[chave], usuario[chave]);
+        } else {
+          resultado[chave] = usuario[chave];
+        }
+      }
+
+      return resultado;
+    }
+
+    return combinar(configUserPadrao, configUser);
   }
 
   RecuperarTVariaveis();
@@ -311,7 +304,7 @@
     }
     await SalvandoVariConfig(0);
     CriarBotInicial();
-    if (config.disponibilidade) iniciarObservacao();
+    if (verConfig("disponibilidade")) iniciarObservacao();
   }
 
   function observarItem(aoMudar) {
@@ -427,9 +420,9 @@
   // Helpers
   const duracaoPrevistaPorStatus = (s) => {
     //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
-    if (s.includes("Lanche")) return config.tempoLanche;
-    if (s.includes("Almoço")) return config.tempoAlmoco;
-    if (s.includes("Descanso")) return config.tempoDescanso;
+    if (s.includes("Lanche")) return verConfig().tempoLanche;
+    if (s.includes("Almoço")) return verConfig().tempoAlmoco;
+    if (s.includes("Descanso")) return verConfig().tempoDescanso;
     //if (s.includes("Disponivel")) return "00:00:30";
     return null;
   };
@@ -599,7 +592,7 @@
       Hlog("Dados salvos:", dadosLogueManu);
     }
 
-    const b = exibirHora(dadosPrimLogue, 1, config.TempoEscaladoHoras);
+    const b = exibirHora(dadosPrimLogue, 1, verConfig().TempoEscaladoHoras);
 
     config.logueEntreDatas = dadosPrimLogue.data !== b.data ? 1 : 0;
     if (!config.logueEntreDatas && dadosPrimLogue.data !== a.data) {
@@ -612,7 +605,7 @@
       dadosPrimLogue = z || a;
       dadosdePausas = [];
       DDPausa.numero = 0;
-      config.LogueManual = 0;
+      configUser.LogueManual = 0;
       ApagarChaveIndexDB(ChavePausas);
       SalvandoVariConfig(1);
     }
@@ -1055,11 +1048,11 @@
       cursor: pointer;
       background-color: white;
     `;
-    botaoAlarmeInicial.textContent = config.SomEstouro ? "N" : "S";
+    botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "N" : "S";
 
     botaoAlarmeInicial.addEventListener("click", () => {
-      config.SomEstouro = !config.SomEstouro;
-      botaoAlarmeInicial.textContent = config.SomEstouro ? "N" : "S";
+      configUser.SomEstouro = !verConfig().SomEstouro;
+      botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "N" : "S";
     });
 
     botaoAlarmeInicial.addEventListener("mouseover", () =>
@@ -1114,7 +1107,7 @@
 
     const div = document.createElement("div");
     div.id = "FlutOB";
-    const posicao = config.FaixaVerti ? "posicaoV" : "posicaoH";
+    const posicao = verConfig().FaixaVerti ? "posicaoV" : "posicaoH";
 
     Object.assign(div.style, {
       position: "fixed",
@@ -1194,13 +1187,13 @@
         const left = Math.round(rect.left);
         div.style.left = `${left}px`;
         div.style.right = ""; // limpa para não conflitar
-        if (config.FaixaVerti) config.LadoBot = 1;
+        if (verConfig().FaixaVerti) config.LadoBot = 1;
       } else {
         // right = distância da borda direita da viewport
         const right = Math.round(vw - (rect.left + rect.width));
         div.style.right = `${right}px`;
         div.style.left = ""; // limpa para não conflitar
-        if (config.FaixaVerti) config.LadoBot = 0;
+        if (verConfig().FaixaVerti) config.LadoBot = 0;
       }
 
       // Garante top (sempre por top)
@@ -1371,8 +1364,8 @@
         visibility: visible;
         overflow: hidden;
         border: 1px solid white;
-        flex-direction: ${config.FaixaVerti ? "column" : ""};
-        width: ${config.FaixaVerti ? "60px" : "280px"};
+        flex-direction: ${verConfig().FaixaVerti ? "column" : ""};
+        width: ${verConfig().FaixaVerti ? "60px" : "280px"};
         `;
 
     // Adiciona as caixas e separadores ao contêiner
@@ -1424,7 +1417,7 @@
           a.style.opacity = x ? "1" : "0";
           a.style.visibility = x ? "visible" : "hidden";
 
-          a.style.marginLeft = config.FaixaVerti
+          a.style.marginLeft = verConfig().FaixaVerti
             ? config.LadoBot
               ? x
                 ? "5px"
@@ -1433,7 +1426,7 @@
             : config.LadoBot
               ? ""
               : "auto";
-          a.style.marginRight = config.FaixaVerti
+          a.style.marginRight = verConfig().FaixaVerti
             ? config.LadoBot
               ? ""
               : x
@@ -1443,15 +1436,15 @@
               ? "auto"
               : "";
 
-          a.style.marginTop = config.FaixaVerti ? "" : x ? "5px" : "-20px";
+          a.style.marginTop = verConfig().FaixaVerti ? "" : x ? "5px" : "-20px";
         }
     }
     const Divbot = document.createElement("div");
     Divbot.id = "ContPaCo";
     Divbot.style.cssText = `
-      margin-top: ${config.FaixaVerti ? "" : "-20px"};
+      margin-top: ${verConfig().FaixaVerti ? "" : "-20px"};
       margin-left: ${
-        config.FaixaVerti
+        verConfig().FaixaVerti
           ? config.LadoBot
             ? "-20px"
             : ""
@@ -1460,7 +1453,7 @@
             : "auto"
       };
       margin-right: ${
-        config.FaixaVerti
+        verConfig().FaixaVerti
           ? config.LadoBot
             ? ""
             : "-20px"
@@ -1515,46 +1508,47 @@
   function BotoesLateral() {
     const a = document.getElementById("minhaCaixa");
     if (!a) return;
-    a.style.flexDirection = config.FaixaVerti ? "" : "column";
+    a.style.flexDirection = verConfig().FaixaVerti ? "" : "column";
 
     const ContPaCo = document.getElementById("ContPaCo");
     if (ContPaCo) {
-      ContPaCo.style.marginTop = config.FaixaVerti ? "" : "-20px";
-      ContPaCo.style.flexDirection = config.FaixaVerti ? "column" : "";
-      ContPaCo.style.justifyContent = config.FaixaVerti ? "center" : "";
+      ContPaCo.style.marginTop = verConfig().FaixaVerti ? "" : "-20px";
+      ContPaCo.style.flexDirection = verConfig().FaixaVerti ? "column" : "";
+      ContPaCo.style.justifyContent = verConfig().FaixaVerti ? "center" : "";
     }
 
-    a.style.alignItems = !config.FaixaVerti ? "center" : "";
+    a.style.alignItems = !verConfig().FaixaVerti ? "center" : "";
 
     ["BConfig", "BPausa", "BOutr"].forEach((x) => {
       const o = document.getElementById(x);
       if (!o) return;
       if (!stt.Encontrado) o.textContent = o.textContent.trim()[0];
 
-      o.style.height = config.FaixaVerti ? "" : "20px";
-      o.style.width = config.FaixaVerti ? "20px" : "";
-      o.style.writingMode = config.FaixaVerti
+      o.style.height = verConfig().FaixaVerti ? "" : "20px";
+      o.style.width = verConfig().FaixaVerti ? "20px" : "";
+      o.style.writingMode = verConfig().FaixaVerti
         ? config.LadoBot
           ? "vertical-lr"
           : "sideways-lr"
         : "";
-      o.style.marginLeft = !config.LadoBot && config.FaixaVerti ? "auto" : "";
+      o.style.marginLeft =
+        !config.LadoBot && verConfig().FaixaVerti ? "auto" : "";
     });
     const FlutOB = document.getElementById("FlutOB");
 
     const contValores = document.getElementById("contValores");
 
     if (contValores) {
-      contValores.style.flexDirection = config.FaixaVerti ? "column" : "";
+      contValores.style.flexDirection = verConfig().FaixaVerti ? "column" : "";
       contValores.style.width = stt.Encontrado
-        ? config.FaixaVerti
+        ? verConfig().FaixaVerti
           ? "60px"
           : "280px"
         : "";
     }
 
     if (contValores && ContPaCo) {
-      if (config.FaixaVerti) {
+      if (verConfig().FaixaVerti) {
         const apr = config.LadoBot ? contValores : ContPaCo;
         const ase = config.LadoBot ? ContPaCo : contValores;
         a.insertBefore(apr, ase);
@@ -1583,7 +1577,7 @@
   function PosicaoRecFaixa() {
     const FlutOB = document.getElementById("FlutOB");
     if (FlutOB) {
-      const posicao = config.FaixaVerti ? "posicaoV" : "posicaoH";
+      const posicao = verConfig().FaixaVerti ? "posicaoV" : "posicaoH";
       config[posicao].top = FlutOB.style.top;
       config[posicao].right = FlutOB.style.right;
       config[posicao].left = FlutOB.style.left;
@@ -1592,19 +1586,19 @@
 
   function PosicaoFaixa() {
     document.querySelectorAll(".separadorC").forEach((a) => {
-      a.style.height = config.FaixaVerti ? "1px" : "stretch";
-      a.style.width = config.FaixaVerti ? "100%" : "1px";
-      a.style.margin = config.FaixaVerti ? "2px" : "5px";
+      a.style.height = verConfig().FaixaVerti ? "1px" : "stretch";
+      a.style.width = verConfig().FaixaVerti ? "100%" : "1px";
+      a.style.margin = verConfig().FaixaVerti ? "2px" : "5px";
     });
     const b = document.getElementById("contValores");
-    if (b) b.style.flexDirection = config.FaixaVerti ? "column" : "";
+    if (b) b.style.flexDirection = verConfig().FaixaVerti ? "column" : "";
 
     const c = document.getElementById("minhaCaixa");
-    if (c) c.style.flexDirection = !config.FaixaVerti ? "column" : "";
+    if (c) c.style.flexDirection = !verConfig().FaixaVerti ? "column" : "";
 
     const FlutOB = document.getElementById("FlutOB");
     if (FlutOB) {
-      const posicao = config.FaixaVerti ? "posicaoV" : "posicaoH";
+      const posicao = verConfig().FaixaVerti ? "posicaoV" : "posicaoH";
       FlutOB.style.top = config[posicao].top;
       FlutOB.style.right = config[posicao].right;
       FlutOB.style.left = config[posicao].left;
@@ -1683,7 +1677,7 @@
 
     //Hlog(`Logou:${JSON.stringify(Logou)}`);
 
-    const Saida = exibirHora(LogouCalc, 1, config.TempoEscaladoHoras);
+    const Saida = exibirHora(LogouCalc, 1, verConfig().TempoEscaladoHoras);
 
     //Hlog(`Saida:${JSON.stringify(Saida)}`);
     //Hlog(`agora:${JSON.stringify(agora)}`);
@@ -1714,7 +1708,7 @@
     }
 
     // Verificar estouro de pausa
-    if (config.pausalimitada && config.notiEstouro && stt.Encontrado) {
+    if (config.pausalimitada && verConfig().notiEstouro && stt.Encontrado) {
       stt.Estouro = test.modoTeste
         ? test.Estouro
         : TempoPausas.Estouro
@@ -1727,7 +1721,7 @@
       }
 
       // Iniciar alarme sonoro
-      if (!stt.bipando && stt.Estouro && config.SomEstouro) {
+      if (!stt.bipando && stt.Estouro && verConfig().SomEstouro) {
         Hwarn("Estouro de pausa detectado");
 
         stt.bipando = 1;
@@ -1761,7 +1755,8 @@
     const botaoAlarmeInicial = document.getElementById("botaoAlarmeInicial");
 
     if (botaoAlarmeInicial) {
-      const novoDisplay = config.notiEstouro && stt.Estouro ? "flex" : "none";
+      const novoDisplay =
+        verConfig().notiEstouro && stt.Estouro ? "flex" : "none";
 
       if (botaoAlarmeInicial.style.display !== novoDisplay) {
         botaoAlarmeInicial.style.display = novoDisplay;
@@ -1773,9 +1768,9 @@
       const deveParar =
         !config.pausalimitada ||
         !stt.Estouro ||
-        !config.SomEstouro ||
-        !config.notiEstouro ||
-        (!stt.Encontrado && !config.LogueManual) ||
+        !verConfig().SomEstouro ||
+        !verConfig().notiEstouro ||
+        (!stt.Encontrado && !verConfig().LogueManual) ||
         (stt.Encontrado &&
           !["Descanso", "Lanche", "Almoço"].includes(stt.Status) &&
           !test.modoTeste);
@@ -1897,7 +1892,7 @@
     });
 
     atualizarComoff(
-      tma > config.ValorMetaTMA && config.MetaTMA && stt.Encontrado,
+      tma > verConfig().ValorMetaTMA && verConfig().MetaTMA && stt.Encontrado,
       Ccor.MetaTMA,
       "cTMA",
     );
@@ -1909,7 +1904,7 @@
       //Hwarn("InfoV não encontrado");
     } else if (
       stt.Encontrado ||
-      config.LogueManual ||
+      verConfig().LogueManual ||
       stt.AbaPausas ||
       stt.AbaConfig
     ) {
@@ -1930,15 +1925,15 @@
         "SepCVal4",
         "cFalta",
       ],
-      stt.Encontrado || config.LogueManual,
+      stt.Encontrado || verConfig().LogueManual,
     );
 
     verificarMouse(
       ["SepCVal2"],
-      config.LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
+      verConfig().LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
     );
 
-    verificarMouse(["cTMA"], !config.LogueManual || stt.Encontrado);
+    verificarMouse(["cTMA"], !verConfig().LogueManual || stt.Encontrado);
     verificarMouse(["SepCVal5", "cDataX"], test.modoTeste);
 
     //const el = obterEstadoAgenteComoObjeto();
@@ -1958,9 +1953,9 @@
        duracoesComContAtualSegundos: ${duracoesComContAtualSegundos}/
       `);
 
-    const QLogou = config.LogueManual
+    const QLogou = verConfig().LogueManual
       ? dadosLogueManu
-      : config.logueSalvo
+      : verConfig().logueSalvo
         ? dadosPrimLogue
         : null;
 
@@ -2019,8 +2014,8 @@
 
     if (
       !test.modoTeste &&
-      !config.LogueManual &&
-      config.logueSalvo &&
+      !verConfig().LogueManual &&
+      verConfig().logueSalvo &&
       dadosPrimLogue &&
       primeiroLogueMaior &&
       !stt.logueInicio
@@ -2415,9 +2410,9 @@
     separador.classList.add("separadorC");
     separador.style.display = "none";
 
-    separador.style.height = config.FaixaVerti ? "1px" : "stretch";
-    separador.style.width = config.FaixaVerti ? "100%" : "1px";
-    separador.style.margin = config.FaixaVerti ? "2px" : "5px";
+    separador.style.height = verConfig().FaixaVerti ? "1px" : "stretch";
+    separador.style.width = verConfig().FaixaVerti ? "100%" : "1px";
+    separador.style.margin = verConfig().FaixaVerti ? "2px" : "5px";
     return separador;
   }
 
@@ -2469,7 +2464,7 @@
           Herror("criarC() não retornou um elemento válido");
           return;
         }
-        if (a.children.length >= 2 && config.FaixaVerti) {
+        if (a.children.length >= 2 && verConfig().FaixaVerti) {
           a.insertBefore(novoElemento, a.children[1]);
         } else {
           a.appendChild(novoElemento);
@@ -2496,10 +2491,10 @@
         cursor: pointer;
         justify-content: center;
         margin-left: ${config.LadoBot ? "" : "auto"};
-        height: ${config.FaixaVerti ? "" : "20px"};
-        width:  ${config.FaixaVerti ? "20px" : ""};
+        height: ${verConfig().FaixaVerti ? "" : "20px"};
+        width:  ${verConfig().FaixaVerti ? "20px" : ""};
         writing-mode: ${
-          config.FaixaVerti
+          verConfig().FaixaVerti
             ? config.LadoBot
               ? "vertical-lr"
               : "sideways-lr"
@@ -2535,7 +2530,7 @@
           Herror("criarC() não retornou um elemento válido");
           return;
         }
-        if (a.children.length >= 2 && config.FaixaVerti) {
+        if (a.children.length >= 2 && verConfig().FaixaVerti) {
           a.insertBefore(novoElemento, a.children[1]);
         } else {
           a.appendChild(novoElemento);
@@ -2561,11 +2556,11 @@
     transition: all 0.5s ease;
     cursor: pointer;
     justify-content: center;
-    margin-left: ${!config.LadoBot && config.FaixaVerti ? "auto" : ""};
-    height: ${config.FaixaVerti ? "" : "20px"};
-        width:  ${config.FaixaVerti ? "20px" : ""};
+    margin-left: ${!config.LadoBot && verConfig().FaixaVerti ? "auto" : ""};
+    height: ${verConfig().FaixaVerti ? "" : "20px"};
+        width:  ${verConfig().FaixaVerti ? "20px" : ""};
         writing-mode: ${
-          config.FaixaVerti
+          verConfig().FaixaVerti
             ? config.LadoBot
               ? "vertical-lr"
               : "sideways-lr"
@@ -2601,7 +2596,7 @@
           Herror("criarC() não retornou um elemento válido");
           return;
         }
-        if (a.children.length >= 2 && config.FaixaVerti) {
+        if (a.children.length >= 2 && verConfig().FaixaVerti) {
           a.insertBefore(novoElemento, a.children[1]);
         } else {
           a.appendChild(novoElemento);
@@ -2715,7 +2710,7 @@
       caixa.style.display = "none";
     }
     caixa.innerHTML = `
-        <div id="t${titulo}">${titulo === "Logou" ? (config.LogueManual ? "Logou:M" : "Logou:") : titulo}</div>
+        <div id="t${titulo}">${titulo === "Logou" ? (verConfig().LogueManual ? "Logou:M" : "Logou:") : titulo}</div>
         <div id="o${titulo}"></div>
         <div id="v${titulo}">...</div>
         `;
@@ -2725,9 +2720,8 @@
 
   async function SalvandoVariConfig(modo) {
     if (config.VoltarPad) {
-      for (const chave in configPadrao) {
-        config[chave] = configPadrao[chave];
-      }
+      configUser = {};
+
       for (const chave in CorPad) {
         Ccor[chave] = CorPad[chave];
       }
@@ -2738,13 +2732,6 @@
         stt.AbaConfig = 0;
       }
     }
-
-    const AsVari = {
-      DDPausa: { ...DDPausa },
-      Ccor: { ...Ccor },
-      TempoPausas: { ...TempoPausas },
-      config: { ...config },
-    };
 
     /**
      * aplicarConfiguracao - aplica dados de configuração aos objetos globais
@@ -2768,12 +2755,25 @@
         a("dados.config", dados.config);
       }
 
+      if (dados.configUser) {
+        Object.assign(configUser, dados.configUser);
+        a("dados.configUser", dados.configUser);
+      }
+
       function a(b, c) {
         Hlog(`Recuperado ${b}: ${JSON.stringify(c)}`);
       }
     }
 
     if (modo) {
+      const AsVari = {
+        DDPausa: { ...DDPausa },
+        Ccor: { ...Ccor },
+        TempoPausas: { ...TempoPausas },
+        config: { ...config },
+        configUser: { ...configUser },
+      };
+
       await AddOuAtuIindexdb(ChaveConfig, AsVari);
 
       Hlog(`Salvo ${ChaveConfig}: ${JSON.stringify(AsVari)}`);
@@ -2860,8 +2860,8 @@
         overflow: auto;
         width: max-content;
         border: 1px solid white;
-        margin-${config.LadoBot ? "left" : "right"}: ${config.FaixaVerti ? "5px" : ""};
-        margin-top: ${config.FaixaVerti ? "" : "5px"};
+        margin-${config.LadoBot ? "left" : "right"}: ${verConfig().FaixaVerti ? "5px" : ""};
+        margin-top: ${verConfig().FaixaVerti ? "" : "5px"};
         max-height: 200px;
     `;
 
@@ -2869,11 +2869,11 @@
     const FaixaVert = criarLinhaTextoComBot2(
       "FaixaVert",
       "Faixa Vertical",
-      config.FaixaVerti,
+      verConfig().FaixaVerti,
       () => {
         PosicaoRecFaixa();
 
-        config.FaixaVerti = !config.FaixaVerti;
+        configUser.FaixaVerti = !verConfig().FaixaVerti;
 
         ["CaiDPa", "CaixaConfig", "CaiOutr"].forEach((s) => {
           const a = document.getElementById(s);
@@ -2895,9 +2895,9 @@
       const Iodebb = criarLinhaTextoComBot2(
         "Iodebb",
         "Modo Debug",
-        config.dBUG,
+        verConfig().dBUG,
         () => {
-          config.dBUG = !config.dBUG;
+          configUser.dBUG = !verConfig().dBUG;
 
           atualizarVisual();
           SalvandoVariConfig(1);
@@ -2997,9 +2997,9 @@
       return DoisP;
     }
 
-    //config.tempoLanche
-    //config.tempoDescanso
-    //config.tempoAlmoco
+    //verConfig().tempoLanche
+    //verConfig().tempoDescanso
+    //verConfig().tempoAlmoco
 
     function caixaDeTempoPausas() {
       function TempoPausas(pausa) {
@@ -3106,8 +3106,9 @@
       });
       const horaInputCaiHM = document.createElement("div");
       horaInputCaiHM.style.cssText = `display: flex; align-items: center;`;
-      const [horasS, minutosS, segundosS] =
-        config.TempoEscaladoHoras.split(":").map(Number);
+      const [horasS, minutosS, segundosS] = verConfig()
+        .TempoEscaladoHoras.split(":")
+        .map(Number);
       const horaInputTE = entradatempo(
         "HoraEsc",
         1,
@@ -3134,7 +3135,7 @@
         const horarioFormatado = `${horaFormatada}:${minutoFormatado}:${segundos}`;
 
         // Salva na variável
-        config.TempoEscaladoHoras = horarioFormatado;
+        configUser.TempoEscaladoHoras = horarioFormatado;
 
         horaInputTE.value = "";
         minuInputTE.value = "";
@@ -3232,12 +3233,12 @@
 
       const logueManualC = criarBotaoSlide2(
         "LogManu",
-        config.LogueManual,
+        verConfig().LogueManual,
         () => {
-          config.LogueManual = !config.LogueManual;
-          letraD.Logou = config.LogueManual ? "Logou:M" : "Logou:";
+          configUser.LogueManual = !verConfig().LogueManual;
+          letraD.Logou = verConfig().LogueManual ? "Logou:M" : "Logou:";
           document.getElementById("tLogou").textContent = letraD.Logou;
-          if (config.LogueManual) {
+          if (verConfig().LogueManual) {
             const [horasIm, minutosIm] =
               TempoPausas.Logou.split(":").map(Number);
             if (horaInputlogueManual.value === "")
@@ -3524,9 +3525,9 @@
       const MetaTMAC = criarLinhaTextoComBot2(
         "AtivaMeta",
         "Meta TMA",
-        config.MetaTMA,
+        verConfig().MetaTMA,
         () => {
-          config.MetaTMA = !config.MetaTMA;
+          configUser.MetaTMA = !verConfig().MetaTMA;
           atualizarVisual();
         },
       );
@@ -3535,7 +3536,7 @@
 
       const inputTMA = document.createElement("input");
       inputTMA.className = "placeholderPerso";
-      inputTMA.setAttribute("placeholder", config.ValorMetaTMA);
+      inputTMA.setAttribute("placeholder", verConfig().ValorMetaTMA);
       inputTMA.type = "number";
       inputTMA.style.cssText = `
         height: 16px;
@@ -3549,7 +3550,7 @@
       SalvarTMA.style.marginLeft = "5px";
       SalvarTMA.addEventListener("click", function () {
         const valorinputtma = inputTMA.value || inputTMA.placeholder;
-        config.ValorMetaTMA = valorinputtma;
+        configUser.ValorMetaTMA = valorinputtma;
         inputTMA.placeholder = valorinputtma;
         inputTMA.value = "";
         SalvandoVariConfig(1);
@@ -3567,9 +3568,9 @@
       const item1Modos = criarLinhaTextoComBot2(
         "logueSalvo",
         "Primeiro Logue",
-        config.logueSalvo,
+        verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
           SalvandoVariConfig(1);
         },
@@ -3578,9 +3579,9 @@
       const item2Modos = criarLinhaTextoComBot2(
         "Recalc",
         "Recalcular",
-        !config.logueSalvo,
+        !verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
           somarDuracoesGeral();
           SalvandoVariConfig(1);
@@ -3596,20 +3597,20 @@
     const IgEst = criarLinhaTextoComBot2(
       "NotEst",
       "Notificar Estouro",
-      config.notiEstouro,
+      verConfig().notiEstouro,
       () => {
-        config.notiEstouro = !config.notiEstouro;
+        configUser.notiEstouro = !verConfig().notiEstouro;
         atualizarVisual();
 
-        if (!config.notiEstouro) atualizarComoff(0, Ccor.Aviso, "cTMA");
+        if (!verConfig().notiEstouro) atualizarComoff(0, Ccor.Aviso, "cTMA");
       },
     );
     const IgEstSom = criarLinhaTextoComBot2(
       "SomEst",
       "Som",
-      config.SomEstouro,
+      verConfig().SomEstouro,
       () => {
-        config.SomEstouro = !config.SomEstouro;
+        configUser.SomEstouro = !verConfig().SomEstouro;
         atualizarVisual();
       },
     );
@@ -3796,16 +3797,15 @@
     if (CaiDPa) CaiDPa.style.backgroundColor = Ccor.Config;
 
     [
-      ["TimerCh", config.OBS_ATIVO],
-      ["LogManu", config.LogueManual],
-      ["NotEst", config.notiEstouro],
-      ["SomEst", config.SomEstouro],
-      ["AtivaMeta", config.MetaTMA],
-      ["FaixaVert", config.FaixaVerti],
-      ["logueSalvo", config.logueSalvo],
-      ["Iodebb", config.dBUG],
+      ["LogManu", verConfig().LogueManual],
+      ["NotEst", verConfig().notiEstouro],
+      ["SomEst", verConfig().SomEstouro],
+      ["AtivaMeta", verConfig().MetaTMA],
+      ["FaixaVert", verConfig().FaixaVerti],
+      ["logueSalvo", verConfig().logueSalvo],
+      ["Iodebb", verConfig().dBUG],
       ["HistoDpa", config.HistComp],
-      ["Recalc", !config.logueSalvo],
+      ["Recalc", !verConfig().logueSalvo],
       ["TestBip", test.Estouro],
       ["modoTeste", test.modoTeste],
       ["Disponibilidade", config.disponibilidade],
@@ -3930,8 +3930,8 @@
     ContCaidp.id = "CaiDPa";
     ContCaidp.style.cssText = `
     background: ${Ccor.Config};
-    margin-${config.LadoBot ? "left" : "right"}: ${config.FaixaVerti ? "5px" : ""};
-    margin-top: ${config.FaixaVerti ? "" : "5px"};
+    margin-${config.LadoBot ? "left" : "right"}: ${verConfig().FaixaVerti ? "5px" : ""};
+    margin-top: ${verConfig().FaixaVerti ? "" : "5px"};
     border-radius: 8px;
     border: 1px solid white;
     overflow: auto;
@@ -4164,8 +4164,8 @@
         padding: 6px;
         overflow: auto;
         border: 1px solid white;
-        margin-${config.LadoBot ? "left" : "right"}: ${config.FaixaVerti ? "5px" : ""};
-    margin-top: ${config.FaixaVerti ? "" : "5px"};
+        margin-${config.LadoBot ? "left" : "right"}: ${verConfig().FaixaVerti ? "5px" : ""};
+    margin-top: ${verConfig().FaixaVerti ? "" : "5px"};
     `;
 
     function LinhO(texto) {
@@ -4919,7 +4919,9 @@
     listaAtendimentos.forEach((atendimento) => {
       const agente = atendimento?.agents?.[0];
       const agentId = agente?.agentId;
-      const idLigacao = atendimento.engagementId;
+      const idLigacao = atendimento?.engagementId;
+
+      if (atendimento?.queueName != "Diamante") return;
 
       if (!agentId) {
         //Hlog("⚠️ Atendimento sem agentId:", atendimento);
@@ -4996,6 +4998,8 @@
     listaAtendimentos.forEach((atendimento) => {
       const agentNames = atendimento.agentNames ?? [];
       const agentIds = atendimento.agentIds ?? [];
+
+      if (atendimento.queueName != "Diamante") return;
 
       const oIdAgente = agentIds[agentIds.length - 1];
 
@@ -5209,6 +5213,8 @@
 
     // Hlog("aCaixaDaListaDisponivel nao encontrado");
 
+    const conteinerGeral = criarDiv();
+
     const aCaixaDaLista = criarDiv();
     aCaixaDaLista.id = "aCaixaDaListaDisponivel";
     aCaixaDaLista.style.cssText = `
@@ -5220,9 +5226,13 @@
         margin-bottom: 10px;
       `;
 
-    //const aCaixaDaLista = criarDiv();
+    const aFila = criarDiv();
+    aFila.id = "aFilaDeEspera";
 
-    opai.prepend(aCaixaDaLista);
+    conteinerGeral.prepend(aFila);
+    conteinerGeral.prepend(aCaixaDaLista);
+
+    opai.prepend(conteinerGeral);
 
     Hlog("aCaixaDaListaDisponivel adicionado");
     return 0;
@@ -5398,6 +5408,19 @@
     if (!aCaixaDaListaDisponivel) return;
 
     contagemParaClick();
+
+    const aFilaDeEspera = document.getElementById("aFilaDeEspera");
+    if (aFilaDeEspera) {
+      if (variavelLista.quantoEmFila) {
+        const textFila = "Fila de : " + variavelLista.quantoEmFila;
+
+        if (aFilaDeEspera.textContent != textFila) {
+          aFilaDeEspera.textContent = textFila;
+        }
+      } else if (aFilaDeEspera.textContent) {
+        aFilaDeEspera.textContent = "";
+      }
+    }
 
     const nAtendimento = Object.keys(dadosFilaAtendimentos).length;
 
