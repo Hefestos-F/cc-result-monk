@@ -56,6 +56,8 @@
     },
     HistComp: 0,
     RetPausaAtual: 0,
+    iniPausaAtual: 0,
+    tmpPausaAtual: 0,
   };
 
   const stt = {
@@ -551,6 +553,8 @@
         // exibirHora soma duracaoPrevista ao "agora"
         fimPrevistoObj = exibirHora(agora, 1, duracaoPrevista); // retorna {data,hora}
         config.RetPausaAtual = fimPrevistoObj.hora;
+        config.iniPausaAtual = agora.hora;
+        config.tmpPausaAtual = duracaoPrevista;
         TempoPausas.Estouro = exibirHora(fimPrevistoObj, 0, "00:00:10");
       }
 
@@ -1025,12 +1029,11 @@
     div.id = "BotInicial";
     div.style.cssText = `
     width: auto;
-    height: 20px;
     border-radius: 15px;
     border: 1px solid;
     border-color: ${Ccor.AreaAr};
     cursor: pointer;
-    padding: 0px 4px;
+    padding: 4px;
     background-color: white;
     `;
 
@@ -1832,10 +1835,31 @@
       }
       //const segunda = ozero ? ozero.textContent.trim().split(/\s+/)[0] : "";
 
+      const detalhesPausa = `
+        <div style=" width: fit-content">
+          <div style="display: flex; justify-content: space-between">
+            <div>Pausa:</div>
+            <div>${el.Status}</div>
+          </div>
+          <div style="display: flex; justify-content: space-between">
+            <div>Tempo:</div>
+            <div>${config.tmpPausaAtual}</div>
+          </div>
+          <div style="display: flex; justify-content: space-between">
+            <div>Inicio:</div>
+            <div>${config.iniPausaAtual}</div>
+          </div>
+          <div style="display: flex; justify-content: space-between">
+            <div>Fim:</div>
+            <div>${config.RetPausaAtual}</div>
+          </div>
+        </div>
+      `;
       const terc =
         segunda === ""
-          ? el.Status +
-            (config.pausalimitada ? "/ volte as " + config.RetPausaAtual : "")
+          ? config.pausalimitada
+            ? detalhesPausa
+            : el.Status
           : `${el.Status} - ${segunda}`;
 
       const statusAtual = stt.Encontrado
@@ -1845,8 +1869,8 @@
         : "Nada Encontrado";
 
       if (BotInicial)
-        if (statusAtual != BotInicial.textContent)
-          BotInicial.textContent = statusAtual;
+        if (statusAtual != BotInicial.innerHTML)
+          BotInicial.innerHTML = statusAtual;
     } else {
       Hodeb("Tempo do agente não encontrado", el);
     }
