@@ -16,16 +16,6 @@
 (function () {
   "use strict";
 
-  // Referências globais para que possamos desconectar depois
-  let lifecycleObs = null; // observer que monitora sumiço/volta do tablist
-  let docObs = null; // observer temporário usado até o tablist aparecer
-  let tablistRef = null; // referência atual do [data-test-id="header-tablist"]
-
-  //DDPausa
-  const dadosDpausa = {
-    NdeIdAtivo: 0,
-  };
-
   // ========= CONFIG =========
   const config = {
     dBUG: 1,
@@ -49,8 +39,6 @@
     TVarian: "",
   };
 
-  const outrav = {};
-
   // ========= LOG UTILS =========
 
   const PreFixo = "zend timer Hefesto Log:";
@@ -73,6 +61,11 @@
 
   // ========= ESTADO =========
 
+  // Referências globais para que possamos desconectar depois
+  let lifecycleObs = null; // observer que monitora sumiço/volta do tablist
+  let docObs = null; // observer temporário usado até o tablist aparecer
+  let tablistRef = null; // referência atual do [data-test-id="header-tablist"]
+
   /** @typedef {{ id: string, datatime: string|null, nome: string|null }} TicketInfo */
 
   let ticketsObservados = [];
@@ -84,17 +77,136 @@
 
   let listaTicketCabecalho = [];
 
-  function gerarDataHora() {
-    const agora = new Date();
+  //Funçoes genericas de assitencia >>>
 
-    const hora = agora.toLocaleTimeString("pt-BR", { hour12: false });
-    const data = agora.toISOString().split("T")[0];
+  function isoParaDataHora(iso) {
+    if (!iso) return { data: "", hora: "" };
 
-    return {
-      hora: hora,
-      data: data,
-    };
+    // Detecta R ou A no final
+    let sufixo = "";
+    if (/[RA]$/.test(iso)) {
+      sufixo = iso.slice(-1); // "R" ou "A"
+      iso = iso.slice(0, -1); // remove a letra
+    }
+
+    const dois = (n) => String(n).padStart(2, "0");
+
+    let d;
+
+    if (sufixo === "A") {
+      // ⇨ ABSOLUTE = usar o horário exatamente como está
+      // criar Date, mas depois ignorar a conversão
+      const raw = iso.split("T");
+      const [ano, mes, dia] = raw[0].split("-");
+      const [h, m, s] = raw[1].split(":");
+
+      const data = `${ano}-${mes}-${dia}`;
+      const hora = `${h}:${m}:${s.slice(0, 2)}`;
+
+      return { data, hora };
+    } else {
+      // ⇨ RELATIVE ou genérico = converter para local
+      d = new Date(iso);
+
+      const data = `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+      const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
+
+      return { data, hora };
+    }
   }
+
+  function converterParaSegundos(tempo) {
+    // Mais tolerante: aceita "HH:MM:SS", "MM:SS" e números; retorna segundos inteiros.
+    if (tempo == null || tempo === "") return 0;
+    if (typeof tempo === "number") return Math.floor(tempo);
+    if (typeof tempo === "string") {
+      const parts = tempo
+        .trim()
+        .split(":")
+        .map((p) => Number(p.trim()));
+      if (parts.length === 3) {
+        const [h, m, s] = parts;
+        return (
+          (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0)
+        );
+      }
+      if (parts.length === 2) {
+        const [m, s] = parts;
+        return (Number(m) || 0) * 60 + (Number(s) || 0);
+      }
+      if (/^\d+$/.test(tempo.trim())) {
+        return Number(tempo.trim());
+      }
+    }
+    return 0;
+  }
+
+  function converterParaTempo(input) {
+    if (input == null) return "00:00:00";
+
+    // aceita número (segundos) ou string ("HH:MM:SS" / "MM:SS" / "SS")
+    let total = Number(input);
+
+    if (Number.isNaN(total)) {
+      if (typeof input === "string" && input.includes(":")) {
+        const parts = input.split(":").map((p) => Number(p.trim()));
+        if (parts.length === 3) {
+          total = parts[0] * 3600 + parts[1] * 60 + parts[2];
+        } else if (parts.length === 2) {
+          total = parts[0] * 60 + parts[1];
+        } else {
+          total = 0;
+        }
+      } else {
+        // caso seja string só com segundos ("15", "90") ou inválida
+        const onlyNum = Number(String(input).trim());
+        total = Number.isFinite(onlyNum) ? onlyNum : 0;
+      }
+    }
+
+    // normaliza para inteiro e evita negativo
+    total = Math.max(0, Math.floor(total));
+
+    const horas = Math.floor(total / 3600);
+    const minutos = Math.floor((total % 3600) / 60);
+    const segundos = total % 60;
+
+    return (
+      String(horas).padStart(2, "0") +
+      ":" +
+      String(minutos).padStart(2, "0") +
+      ":" +
+      String(segundos).padStart(2, "0")
+    );
+  }
+
+  /**
+   * Retorna a primeira parte do texto até o primeiro delimitador:
+   * - espaço(s)
+   * - pipe: |
+   * - hífen: -
+   *
+   * Depois normaliza para: PrimeiraLetraMaiúscula + restante minúsculo.
+   * Exemplos:
+   *  - "Abobora|abacaxi" -> "Abobora"
+   *  - "Abobora-abacaxi" -> "Abobora"
+   *  - "  MARIA-joana  " -> "Maria"
+   *  - "José Silva"      -> "José"
+   */
+  const formatPrimeiroNome = (txt) => {
+    const t = (txt ?? "").trim();
+    if (!t) return "";
+
+    // Divide no primeiro espaço, pipe (|) ou hífen (-)
+    // O modificador 'u' garante suporte Unicode
+    const first = t.split(/[|\-\s]+/u)[0];
+
+    // Normaliza: primeira letra maiúscula, restante minúsculo
+    const lower = first.toLowerCase();
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  };
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /**
    * exibirHora(a, op, b)
@@ -190,6 +302,119 @@
     return { hora: outHora, data: outData };
   }
 
+  function exibirHora(horaedataparacalculo, maisoumenos, valordeacrecimo) {
+    // --- Parsers de data/hora flexíveis ---
+    function parseDateFlexible(dateStr) {
+      const s = String(dateStr || "").trim();
+
+      // YYYY-MM-DD
+      let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return { year: +m[1], month: +m[2], day: +m[3] };
+
+      // DD/MM/YYYY
+      m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (m) return { year: +m[3], month: +m[2], day: +m[1] };
+
+      return null;
+    }
+
+    function parseTimeFlexible(timeStr) {
+      const m = String(timeStr || "")
+        .trim()
+        .match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (!m) return { hh: 0, mm: 0, ss: 0 };
+      return { hh: +m[1], mm: +m[2], ss: m[3] ? +m[3] : 0 };
+    }
+
+    // --- Constrói Date a partir de {data, hora} ---
+    function buildDateTime(obj) {
+      const d = parseDateFlexible(obj?.data || "");
+      const t = parseTimeFlexible(obj?.hora || "00:00:00");
+      if (!d) return new Date(); // fallback: agora
+
+      let { year, month, day } = d;
+      let { hh, mm, ss } = t;
+
+      // Trate "24:00:00" como 00:00:00 do dia seguinte
+      if (hh === 24) {
+        hh = 0;
+        const tmp = new Date(year, month - 1, day);
+        tmp.setDate(tmp.getDate() + 1);
+        year = tmp.getFullYear();
+        month = tmp.getMonth() + 1;
+        day = tmp.getDate();
+      }
+
+      return new Date(year, month - 1, day, hh, mm, ss);
+    }
+
+    // --- Offset string "+HH:MM[:SS]" | "-HH:MM[:SS]" => segundos ---
+    function parseOffset(offsetStr) {
+      const m = String(offsetStr || "").match(
+        /^([+-])(\d{1,2}):(\d{2})(?::(\d{2}))?$/,
+      );
+      if (!m) return 0;
+      const sign = m[1] === "-" ? -1 : 1;
+      const h = +m[2],
+        mi = +m[3],
+        s = m[4] ? +m[4] : 0;
+      return sign * (h * 3600 + mi * 60 + s);
+    }
+
+    // --- Duração em segundos a partir de string ou objeto absoluto ---
+    // String "HH:MM[:SS]" => duração direta
+    // Objeto {data, hora} => usa a diferença ABS entre val e base (1º parâmetro)
+    function durationFromAbsoluteOrString(val, baseObj) {
+      if (typeof val === "string") {
+        const t = parseTimeFlexible(val);
+        return t.hh * 3600 + t.mm * 60 + t.ss;
+      }
+      if (typeof val === "object" && val) {
+        const dVal = buildDateTime(val);
+        const dBase = buildDateTime(
+          baseObj || { data: "1970-01-01", hora: "00:00:00" },
+        );
+        return Math.abs(Math.floor((dVal.getTime() - dBase.getTime()) / 1000));
+      }
+      return 0;
+    }
+
+    // --- Formata retorno {data:'YYYY-MM-DD', hora:'HH:MM:SS'} em fuso local ---
+    function formatObj(date) {
+      const data = `${date.getFullYear()}-${String(
+        date.getMonth() + 1,
+      ).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const hora = `${String(date.getHours()).padStart(2, "0")}:${String(
+        date.getMinutes(),
+      ).padStart(2, "0")}:${String(date.getSeconds()).padStart(2, "0")}`;
+      return { data, hora };
+    }
+
+    // --- Determina offset em segundos ---
+    let offsetSec = 0;
+
+    // Caso 1: maisoumenos é uma offset string e não há 3º parâmetro
+    if (typeof maisoumenos === "string" && valordeacrecimo === undefined) {
+      offsetSec = parseOffset(maisoumenos);
+    } else {
+      // Caso 2: sinal via maisoumenos (false/0/"0" => negativo; demais => positivo)
+      const dur = durationFromAbsoluteOrString(
+        valordeacrecimo || "00:00:00",
+        horaedataparacalculo,
+      );
+      const isNegative =
+        maisoumenos === false ||
+        (typeof maisoumenos === "number" && Number(maisoumenos) === 0) ||
+        (typeof maisoumenos === "string" && maisoumenos === "0");
+      const sign = isNegative ? -1 : 1;
+      offsetSec = sign * dur;
+    }
+
+    const base = buildDateTime(horaedataparacalculo);
+    const adjusted = new Date(base.getTime() + offsetSec * 1000);
+    return formatObj(adjusted);
+  }
+
   /**
    * Encurta um tempo para o menor formato possível.
    * Entrada: "HH:MM:SS" | "MM:SS" | "SS" (string) OU número de segundos (inteiro).
@@ -265,31 +490,122 @@
     return negativo ? `-${corpo}` : corpo;
   }
 
-  function converterParaSegundos(tempo) {
-    // Mais tolerante: aceita "HH:MM:SS", "MM:SS" e números; retorna segundos inteiros.
-    if (tempo == null || tempo === "") return 0;
-    if (typeof tempo === "number") return Math.floor(tempo);
-    if (typeof tempo === "string") {
-      const parts = tempo
-        .trim()
-        .split(":")
-        .map((p) => Number(p.trim()));
-      if (parts.length === 3) {
-        const [h, m, s] = parts;
-        return (
-          (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0)
-        );
-      }
-      if (parts.length === 2) {
-        const [m, s] = parts;
-        return (Number(m) || 0) * 60 + (Number(s) || 0);
-      }
-      if (/^\d+$/.test(tempo.trim())) {
-        return Number(tempo.trim());
-      }
-    }
-    return 0;
+  function gerarDataHoraAtual() {
+    const agora = new Date();
+
+    const hora = agora.toLocaleTimeString("pt-BR", { hour12: false });
+    const data = agora.toISOString().split("T")[0];
+
+    return {
+      hora: hora,
+      data: data,
+    };
   }
+
+  /**
+   * Escurece uma cor (hex, rgb, rgba) reduzindo cada canal por uma fração.
+   * @param {string} color - Ex: "#229b8d", "#2a9", "rgb(34,155,141)", "rgba(34,155,141,0.8)"
+   * @param {number} intensidade - Valor entre 0 e 1 (0.15 = 15% mais escuro)
+   * @returns {string} - Cor no mesmo formato de entrada (hex volta como #rrggbb)
+   */
+  function escurecer(color, intensidade = 0.3) {
+    if (typeof color !== "string") throw new TypeError("Cor deve ser string");
+    const amt = clamp(intensidade, 0, 1);
+
+    // Normaliza e detecta formato
+    const c = color.trim();
+    if (c.startsWith("#")) {
+      const { r, g, b } = hexToRgb(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return rgbToHex(nr, ng, nb);
+    }
+
+    if (c.toLowerCase().startsWith("rgb(")) {
+      const { r, g, b } = parseRgb(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return `rgb(${nr}, ${ng}, ${nb})`;
+    }
+
+    if (c.toLowerCase().startsWith("rgba(")) {
+      const { r, g, b, a } = parseRgba(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return `rgba(${nr}, ${ng}, ${nb}, ${a})`;
+    }
+
+    throw new Error(
+      "Formato de cor não suportado. Use hex (#rrggbb, #rgb), rgb() ou rgba().",
+    );
+
+    // === Helpers ===
+
+    function clamp(v, min, max) {
+      return Math.min(Math.max(v, min), max);
+    }
+
+    function hexToRgb(hex) {
+      let h = hex.replace("#", "").trim();
+      if (h.length === 3) {
+        // #abc -> #aabbcc
+        h = h
+          .split("")
+          .map((ch) => ch + ch)
+          .join("");
+      }
+      if (!/^[0-9a-f]{6}$/i.test(h)) {
+        throw new Error("Hex inválido.");
+      }
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return { r, g, b };
+    }
+
+    function rgbToHex(r, g, b) {
+      const toHex = (n) => n.toString(16).padStart(2, "0");
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+    function parseRgb(str) {
+      // rgb(34, 155, 141)
+      const m = str.match(
+        /rgb\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)/i,
+      );
+      if (!m) throw new Error("rgb() inválido.");
+      const r = clamp(parseInt(m[1], 10), 0, 255);
+      const g = clamp(parseInt(m[2], 10), 0, 255);
+      const b = clamp(parseInt(m[3], 10), 0, 255);
+      return { r, g, b };
+    }
+
+    function parseRgba(str) {
+      // rgba(34, 155, 141, 0.8)
+      const m = str.match(
+        /rgba\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*(\d*\.?\d+)\s*\)/i,
+      );
+      if (!m) throw new Error("rgba() inválido.");
+      const r = clamp(parseInt(m[1], 10), 0, 255);
+      const g = clamp(parseInt(m[2], 10), 0, 255);
+      const b = clamp(parseInt(m[3], 10), 0, 255);
+      const a = clamp(parseFloat(m[4]), 0, 1);
+      return { r, g, b, a };
+    }
+
+    function darkenRgb({ r, g, b }, frac) {
+      // Estrategia simples: multiplicar cada canal por (1 - frac)
+      // Mantém o tom geral e reduz brilho de forma previsível.
+      const f = 1 - frac;
+      const dr = Math.round(r * f);
+      const dg = Math.round(g * f);
+      const db = Math.round(b * f);
+      return {
+        r: clamp(dr, 0, 255),
+        g: clamp(dg, 0, 255),
+        b: clamp(db, 0, 255),
+      };
+    }
+  }
+
+  //Funçoes genericas de assitencia <<<
 
   // ========= HELPERS =========
   function debounce(fn, wait) {
@@ -1105,42 +1421,6 @@
     };
   }
 
-  function isoParaDataHora(iso) {
-    if (!iso) return { data: "", hora: "" };
-
-    // Detecta R ou A no final
-    let sufixo = "";
-    if (/[RA]$/.test(iso)) {
-      sufixo = iso.slice(-1); // "R" ou "A"
-      iso = iso.slice(0, -1); // remove a letra
-    }
-
-    const dois = (n) => String(n).padStart(2, "0");
-
-    let d;
-
-    if (sufixo === "A") {
-      // ⇨ ABSOLUTE = usar o horário exatamente como está
-      // criar Date, mas depois ignorar a conversão
-      const raw = iso.split("T");
-      const [ano, mes, dia] = raw[0].split("-");
-      const [h, m, s] = raw[1].split(":");
-
-      const data = `${ano}-${mes}-${dia}`;
-      const hora = `${h}:${m}:${s.slice(0, 2)}`;
-
-      return { data, hora };
-    } else {
-      // ⇨ RELATIVE ou genérico = converter para local
-      d = new Date(iso);
-
-      const data = `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-      const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
-
-      return { data, hora };
-    }
-  }
-
   function marcarFaltaPreencher(id) {
     const conteinerId = document.querySelector(
       `[data-test-id="ticket-${CSS.escape(id)}-standard-layout"]`,
@@ -1240,7 +1520,8 @@
 
       const estaResolvido = 0;
 
-      /*const estaResolvido = ["RESOLVIDO", "FECHADO"].includes(normalize(linha.status)) &&
+      /*const estaResolvido =
+        ["RESOLVIDO", "FECHADO"].includes(normalize(linha.status)) &&
         !marcarFaltaPreencher(linha.id);*/
 
       //const eMeu = config.NomeAt == linha.agente;
@@ -1263,7 +1544,7 @@
         continue;
       }
 
-      const agora = gerarDataHora(); // { data: "YYYY-MM-DD", hora: "HH:mm:ss" }
+      const agora = gerarDataHoraAtual(); // { data: "YYYY-MM-DD", hora: "HH:mm:ss" }
       const datetimeConvertido = isoParaDataHora(
         linha.PrimeiroDateTimeSequencia,
       ); // idem, vindo do ISO salvo
@@ -1322,9 +1603,9 @@
         atendimentosAtivos++;
       }
     }
-    if (atendimentosAtivos !== dadosDpausa.NdeIdAtivo) {
-      dadosDpausa.NdeIdAtivo = atendimentosAtivos;
-      Hlog(`Mudança dadosDpausa.NdeIdAtivo: ${dadosDpausa.NdeIdAtivo}`);
+    if (atendimentosAtivos !== stt.NdeIdAtivo) {
+      stt.NdeIdAtivo = atendimentosAtivos;
+      Hlog(`Mudança stt.NdeIdAtivo: ${stt.NdeIdAtivo}`);
     }
   }
 

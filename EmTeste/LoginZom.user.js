@@ -3706,8 +3706,6 @@
       criarSeparador(),
       ContlogueManual(),
       criarSeparador(),
-      caixaDeTempoPausas(),
-      criarSeparador(),
       CIgEst,
       criarSeparador(),
       caixaDeTempoPausas(),
