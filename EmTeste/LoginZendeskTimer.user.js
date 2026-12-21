@@ -16,16 +16,6 @@
 (function () {
   let configUser = {};
 
-  const config = {
-    logueEntreDatas: 0,
-    pausalimitada: 0,
-    TesteHora: 0,
-    valorTeste: "-03:00",
-    VoltarPad: 0,
-    NomeAt: "",
-    DEBOUNCE_MS: 300,
-  };
-
   const configUserPadrao = {
     TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
     LogueManual: 0,
@@ -36,6 +26,28 @@
     tempoLanche: "01:00:00",
     tempoDescanso: "00:10:00",
     tempoAlmoco: "01:00:00",
+  };
+
+  const config = {
+    logueEntreDatas: 0,
+    pausalimitada: 0,
+    TesteHora: 0,
+    valorTeste: "-03:00",
+    VoltarPad: 0,
+    NomeAt: "",
+    DEBOUNCE_MS: 300,
+    versionSalva: 0,
+  };
+
+  const configPadrao = {
+    logueEntreDatas: 0,
+    pausalimitada: 0,
+    TesteHora: 0,
+    valorTeste: "-03:00",
+    VoltarPad: 0,
+    NomeAt: "",
+    DEBOUNCE_MS: 300,
+    versionSalva: 0,
   };
 
   const stt = {
@@ -66,6 +78,7 @@
     PrimeiroEnc: 0,
     BuscaAg: 0,
     maximoDeSom: null,
+    InicioCodigo: 1,
   };
 
   const TempoPausas = {
@@ -1556,6 +1569,11 @@
       }
     }
 
+    if (stt.InicioCodigo) {
+      seDeveResetar();
+      stt.InicioCodigo = 0;
+    }
+
     TempoPausas.Falta = oshorarios.Falta;
 
     vLogado.textContent = !TempoPausas.Logado
@@ -2318,6 +2336,35 @@
     return minhaCaixa;
   }
 
+  function seDeveResetar() {
+    let vaiResetar = 0;
+
+    if (config.versionSalva == undefined) {
+      Hlog("seDeveResetar versionSalva undefined");
+      vaiResetar = 1;
+    } else if (config.versionSalva) {
+      const [nu, nd, nt, nq] = GM_info.script.version.split(".");
+
+      const [onu, ond, ont, onq] = config.versionSalva.split(".");
+
+      if (nu > onu) {
+        Hlog("seDeveResetar Nova versão exige reset");
+        vaiResetar = 1;
+      }
+    } else {
+      Hlog("seDeveResetar config.versionSalva false");
+      vaiResetar = 1;
+    }
+
+    Hlog("seDeveResetar Versão atual: ", GM_info.script.version);
+
+    if (vaiResetar) {
+      config.VoltarPad = 1;
+      SalvandoVariConfig(1);
+      Hlog("seDeveResetar reset realizado");
+    }
+  }
+
   async function SalvandoVariConfig(modo) {
     if (config.VoltarPad) {
       configUser = {};
@@ -2325,6 +2372,11 @@
       for (const chave in CorPad) {
         Ccor[chave] = CorPad[chave];
       }
+
+      for (const chave in configPadrao) {
+        config[chave] = configPadrao[chave];
+      }
+
       atualizarVisual();
       const c = document.getElementById("CaixaConfig");
       if (c) {
