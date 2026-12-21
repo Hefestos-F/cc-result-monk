@@ -1018,11 +1018,12 @@
       display: grid;
       gap: 5px;
       position: absolute;
-      top: 12px;
+      top: 8px;
       right: 80px;
       grid-auto-flow: column;
       font-size: 14px;
       color: ${Ccor.AreaAr};
+      z-index: 2;
     `;
 
     const div = document.createElement("div");
@@ -1051,11 +1052,15 @@
       cursor: pointer;
       background-color: white;
     `;
-    botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "🔕" : "🔔";
+    botaoAlarmeInicial.textContent = verConfig().SomEstouro
+      ? "Som: OFF"
+      : "Som: ON";
 
     botaoAlarmeInicial.addEventListener("click", () => {
       configUser.SomEstouro = !verConfig().SomEstouro;
-      botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "🔕" : "🔔";
+      botaoAlarmeInicial.textContent = verConfig().SomEstouro
+        ? "Som: OFF"
+        : "Som: ON";
     });
 
     botaoAlarmeInicial.addEventListener("mouseover", () =>
@@ -1835,21 +1840,23 @@
       }
       //const segunda = ozero ? ozero.textContent.trim().split(/\s+/)[0] : "";
 
+      const ostyle = "display: flex; justify-content: space-between; gap: 5px;";
+
       const detalhesPausa = `
         <div style=" width: fit-content">
-          <div style="display: flex; justify-content: space-between">
+          <div style="${ostyle}">
             <div>Pausa:</div>
             <div>${el.Status}</div>
           </div>
-          <div style="display: flex; justify-content: space-between">
+          <div style="${ostyle}">
             <div>Tempo:</div>
             <div>${config.tmpPausaAtual}</div>
           </div>
-          <div style="display: flex; justify-content: space-between">
+          <div style="${ostyle}">
             <div>Inicio:</div>
             <div>${config.iniPausaAtual}</div>
           </div>
-          <div style="display: flex; justify-content: space-between">
+          <div style="${ostyle}">
             <div>Fim:</div>
             <div>${config.RetPausaAtual}</div>
           </div>
@@ -1857,7 +1864,7 @@
       `;
       const terc =
         segunda === ""
-          ? config.pausalimitada
+          ? config.pausalimitada || test.simuPausa
             ? detalhesPausa
             : el.Status
           : `${el.Status} - ${segunda}`;
@@ -2954,6 +2961,22 @@
       return caixa;
     }
 
+    function simularPausa() {
+      const caixa = criarCaixaSeg();
+      const linha = criarLinhaTextoComBot2(
+        "simuPausa",
+        "simular Pausa",
+        test.simuPausa,
+        () => {
+          test.simuPausa = !test.simuPausa;
+
+          atualizarVisual();
+        },
+      );
+      caixa.append(linha);
+      return caixa;
+    }
+
     function criarCaixaSeg() {
       const caixa = document.createElement("div");
       caixa.style.cssText = `
@@ -3700,6 +3723,8 @@
         criarSeparador(),
         buscarDisponibilidade(),
         criarSeparador(),
+        simularPausa(),
+        criarSeparador(),
         CBBancDa,
         criarSeparador(),
         ContModoTeste(),
@@ -3831,6 +3856,7 @@
       ["TestBip", test.Estouro],
       ["modoTeste", test.modoTeste],
       ["Disponibilidade", config.disponibilidade],
+      ["simuPausa", test.simuPausa],
     ].forEach(([g, t]) => {
       atualizarSlidePosi(g, t);
     });
