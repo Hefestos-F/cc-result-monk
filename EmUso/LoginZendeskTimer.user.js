@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZendeskTimerChat
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      1.3.8.19
+// @version      2.3.8.19
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://smileshelp.zendesk.com/*
@@ -14,40 +14,40 @@
 // ==/UserScript==
 
 (function () {
-  const config = {
+  let configUser = {};
+
+  const configUserPadrao = {
     TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
-    logueEntreDatas: 0,
-    pausalimitada: 0,
     LogueManual: 0,
     SomEstouro: 1,
     notiEstouro: 1,
     OBS_ATIVO: 1,
-    TesteHora: 0,
-    valorTeste: "-03:00",
-    VoltarPad: 0,
     logueSalvo: 1,
-    NomeAt: "",
     tempoLanche: "01:00:00",
     tempoDescanso: "00:10:00",
     tempoAlmoco: "01:00:00",
   };
 
-  const configPadrao = {
-    TempoEscaladoHoras: "08:12:00", // Horário alvo do escalonado (HH:MM:SS)
+  const config = {
     logueEntreDatas: 0,
     pausalimitada: 0,
-    LogueManual: 0,
-    SomEstouro: 1,
-    notiEstouro: 1,
-    OBS_ATIVO: 1,
     TesteHora: 0,
     valorTeste: "-03:00",
     VoltarPad: 0,
-    logueSalvo: 1,
     NomeAt: "",
-    tempoLanche: "01:00:00",
-    tempoDescanso: "00:10:00",
-    tempoAlmoco: "01:00:00",
+    DEBOUNCE_MS: 300,
+    versionSalva: 0,
+  };
+
+  const configPadrao = {
+    logueEntreDatas: 0,
+    pausalimitada: 0,
+    TesteHora: 0,
+    valorTeste: "-03:00",
+    VoltarPad: 0,
+    NomeAt: "",
+    DEBOUNCE_MS: 300,
+    versionSalva: GM_info.script.version,
   };
 
   const stt = {
@@ -78,6 +78,7 @@
     PrimeiroEnc: 0,
     BuscaAg: 0,
     maximoDeSom: null,
+    InicioCodigo: 1,
   };
 
   const TempoPausas = {
@@ -198,31 +199,30 @@
     console.info(PreFixo, ...args);
   }
 
-  // ========= CONFIG =========
-  const DEBOUNCE_MS = 300;
+  function verConfig() {
+    function combinar(padrao, usuario) {
+      const resultado = { ...padrao };
 
-  // Referências globais para que possamos desconectar depois
-  //let OBS_ATIVO = true; // flag opcional para bloquear reconexões enquanto limpa
-  let lifecycleObs = null; // observer que monitora sumiço/volta do tablist
-  let docObs = null; // observer temporário usado até o tablist aparecer
-  let tablistRef = null; // referência atual do [data-test-id="header-tablist"]
-  let lastIdsKey = "";
+      for (const chave of Object.keys(usuario)) {
+        if (
+          resultado[chave] !== null &&
+          usuario[chave] !== null &&
+          typeof resultado[chave] === "object" &&
+          typeof usuario[chave] === "object" &&
+          !Array.isArray(resultado[chave]) &&
+          !Array.isArray(usuario[chave])
+        ) {
+          resultado[chave] = combinar(resultado[chave], usuario[chave]);
+        } else {
+          resultado[chave] = usuario[chave];
+        }
+      }
 
-  // ========= ESTADO =========
+      return resultado;
+    }
 
-  /** @typedef {{ id: string, datatime: string|null, nome: string|null }} TicketInfo */
-
-  /** @type {Map<string, TicketInfo>} */
-  const ticketsSet = new Map();
-
-  /** @type {Map<string, MutationObserver>} */
-  const ticketObservers = new Map();
-  /** @type {Map<string, Function>} */
-  const ticketDebouncers = new Map();
-
-  let tooltipObserver = null;
-
-  //=========================
+    return combinar(configUserPadrao, configUser);
+  }
 
   RecuperarTVariaveis();
 
@@ -295,34 +295,6 @@
     observer.observe(target, { childList: true, subtree: true });
     return observer;
   }
-
-  /**
-   * Retorna a primeira parte do texto até o primeiro delimitador:
-   * - espaço(s)
-   * - pipe: |
-   * - hífen: -
-   *
-   * Depois normaliza para: PrimeiraLetraMaiúscula + restante minúsculo.
-   * Exemplos:
-   *  - "Abobora|abacaxi" -> "Abobora"
-   *  - "Abobora-abacaxi" -> "Abobora"
-   *  - "  MARIA-joana  " -> "Maria"
-   *  - "José Silva"      -> "José"
-   */
-  const formatPrimeiroNome = (txt) => {
-    const t = (txt ?? "").trim();
-    if (!t) return "";
-
-    // Divide no primeiro espaço, pipe (|) ou hífen (-)
-    // O modificador 'u' garante suporte Unicode
-    const first = t.split(/[|\-\s]+/u)[0];
-
-    // Normaliza: primeira letra maiúscula, restante minúsculo
-    const lower = first.toLowerCase();
-    return lower.charAt(0).toUpperCase() + lower.slice(1);
-  };
-
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   async function getNomeDUsuario() {
     const SELECTOR_CONTAINER =
@@ -461,10 +433,10 @@
 
     // Helpers
     const duracaoPrevistaPorStatus = (s) => {
-      //config.tempoLanche /  config.tempoAlmoco / config.tempoDescanso
-      if (s.includes("Lanche")) return config.tempoLanche;
-      if (s.includes("Almoço")) return config.tempoAlmoco;
-      if (s.includes("Descanso")) return config.tempoDescanso;
+      //verConfig().tempoLanche /  verConfig().tempoAlmoco / verConfig().tempoDescanso
+      if (s.includes("Lanche")) return verConfig().tempoLanche;
+      if (s.includes("Almoço")) return verConfig().tempoAlmoco;
+      if (s.includes("Descanso")) return verConfig().tempoDescanso;
       //if (s.includes("Disponivel")) return "00:00:30";
       return null;
     };
@@ -555,7 +527,7 @@
       y = 1;
     }
 
-    const b = exibirHora(dadosPrimLogue, 1, config.TempoEscaladoHoras);
+    const b = exibirHora(dadosPrimLogue, 1, verConfig().TempoEscaladoHoras);
 
     config.logueEntreDatas = dadosPrimLogue.data !== b.data ? 1 : 0;
     if (!config.logueEntreDatas && dadosPrimLogue.data !== as.data) {
@@ -601,9 +573,47 @@
     ) {
       dadosLogueManu = agora;
       AddOuAtuIindexdb(ChavelogueManu, dadosLogueManu);
-      config.LogueManual = 0;
+      configUser.LogueManual = 0;
       SalvandoVariConfig(1);
-      Hlog(`config.LogueManual 0`);
+      Hlog(`verConfig().LogueManual 0`);
+    }
+  }
+
+  //Funçoes genericas de assitencia >>>
+
+  function isoParaDataHora(iso) {
+    if (!iso) return { data: "", hora: "" };
+
+    // Detecta R ou A no final
+    let sufixo = "";
+    if (/[RA]$/.test(iso)) {
+      sufixo = iso.slice(-1); // "R" ou "A"
+      iso = iso.slice(0, -1); // remove a letra
+    }
+
+    const dois = (n) => String(n).padStart(2, "0");
+
+    let d;
+
+    if (sufixo === "A") {
+      // ⇨ ABSOLUTE = usar o horário exatamente como está
+      // criar Date, mas depois ignorar a conversão
+      const raw = iso.split("T");
+      const [ano, mes, dia] = raw[0].split("-");
+      const [h, m, s] = raw[1].split(":");
+
+      const data = `${ano}-${mes}-${dia}`;
+      const hora = `${h}:${m}:${s.slice(0, 2)}`;
+
+      return { data, hora };
+    } else {
+      // ⇨ RELATIVE ou genérico = converter para local
+      d = new Date(iso);
+
+      const data = `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+      const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
+
+      return { data, hora };
     }
   }
 
@@ -672,28 +682,33 @@
     );
   }
 
-  // Soma as durações do array (campo "duracao")
-  function somarDuracoes() {
-    // Se não é array ou está vazio, retorna zero direto
-    if (!Array.isArray(dadosdePausas) || dadosdePausas.length === 0) {
-      return {
-        totalSegundos: 1,
-        totalFormatado: "00:00:00",
-      };
-    }
+  /**
+   * Retorna a primeira parte do texto até o primeiro delimitador:
+   * - espaço(s)
+   * - pipe: |
+   * - hífen: -
+   *
+   * Depois normaliza para: PrimeiraLetraMaiúscula + restante minúsculo.
+   * Exemplos:
+   *  - "Abobora|abacaxi" -> "Abobora"
+   *  - "Abobora-abacaxi" -> "Abobora"
+   *  - "  MARIA-joana  " -> "Maria"
+   *  - "José Silva"      -> "José"
+   */
+  const formatPrimeiroNome = (txt) => {
+    const t = (txt ?? "").trim();
+    if (!t) return "";
 
-    const totalSegundos = dadosdePausas.reduce((acc, item) => {
-      // tenta pegar o campo; qualquer coisa inválida vira 0
-      if (item?.id === 0) return acc;
-      const s = converterParaSegundos(item?.duracao);
-      return acc + (Number.isFinite(s) ? s : 0);
-    }, 0);
+    // Divide no primeiro espaço, pipe (|) ou hífen (-)
+    // O modificador 'u' garante suporte Unicode
+    const first = t.split(/[|\-\s]+/u)[0];
 
-    return {
-      totalSegundos,
-      totalFormatado: converterParaTempo(totalSegundos),
-    };
-  }
+    // Normaliza: primeira letra maiúscula, restante minúsculo
+    const lower = first.toLowerCase();
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  };
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /**
    * exibirHora(a, op, b)
@@ -902,6 +917,221 @@
     return formatObj(adjusted);
   }
 
+  /**
+   * Encurta um tempo para o menor formato possível.
+   * Entrada: "HH:MM:SS" | "MM:SS" | "SS" (string) OU número de segundos (inteiro).
+   * Saída: "HH:MM:SS" | "MM:SS" | "SS"
+   */
+  function tempoEncurtado(input) {
+    // --- Normaliza entrada para total de segundos (inteiro) ---
+    let totalSeg;
+
+    if (typeof input === "number" && Number.isFinite(input)) {
+      totalSeg = Math.trunc(input);
+    } else if (typeof input === "string") {
+      const str = input.trim();
+      // Detecta sinal
+      const negativo = str.startsWith("-");
+      const limpo = negativo ? str.slice(1) : str;
+
+      const partes = limpo.split(":").map((p) => p.trim());
+      if (partes.some((p) => p === "" || isNaN(Number(p)))) {
+        throw new Error(`Formato inválido: "${input}"`);
+      }
+
+      let h = 0,
+        m = 0,
+        s = 0;
+      if (partes.length === 3) {
+        [h, m, s] = partes.map(Number);
+      } else if (partes.length === 2) {
+        [m, s] = partes.map(Number);
+      } else if (partes.length === 1) {
+        [s] = partes.map(Number);
+      } else {
+        throw new Error(`Formato inválido: "${input}"`);
+      }
+
+      if (m < 0 || s < 0 || h < 0)
+        throw new Error(
+          `Valores negativos não são permitidos nas partes: "${input}"`,
+        );
+      if (m >= 60 || s >= 60) {
+        // Aceitamos mm/ss >= 60? Se preferir, pode normalizar; aqui vamos rejeitar:
+        // para normalizar, comente o throw e deixe passar (iremos somar abaixo).
+        // throw new Error(`Minutos/segundos devem ser < 60: "${input}"`);
+      }
+
+      totalSeg = h * 3600 + m * 60 + s;
+      if (negativo) totalSeg = -totalSeg;
+    } else {
+      throw new Error(
+        'Entrada deve ser string "HH:MM:SS" | "MM:SS" | "SS" ou número de segundos.',
+      );
+    }
+
+    // --- Constrói saída no menor formato possível ---
+    const negativo = totalSeg < 0;
+    const abs = Math.abs(totalSeg);
+
+    const horas = Math.floor(abs / 3600);
+    const minutos = Math.floor((abs % 3600) / 60);
+    const segundos = abs % 60;
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+
+    let corpo;
+    if (horas > 0) {
+      corpo = `${horas}:${pad2(minutos)}:${pad2(segundos)}`;
+    } else if (minutos > 0) {
+      corpo = `${minutos}:${pad2(segundos)}`;
+    } else {
+      corpo = `${segundos}`; // sem zero-padding em SS puro
+    }
+
+    return negativo ? `-${corpo}` : corpo;
+  }
+
+  function gerarDataHoraAtual() {
+    const agora = new Date();
+
+    const hora = agora.toLocaleTimeString("pt-BR", { hour12: false });
+    const data = agora.toISOString().split("T")[0];
+
+    return {
+      hora: hora,
+      data: data,
+    };
+  }
+
+  /**
+   * Escurece uma cor (hex, rgb, rgba) reduzindo cada canal por uma fração.
+   * @param {string} color - Ex: "#229b8d", "#2a9", "rgb(34,155,141)", "rgba(34,155,141,0.8)"
+   * @param {number} intensidade - Valor entre 0 e 1 (0.15 = 15% mais escuro)
+   * @returns {string} - Cor no mesmo formato de entrada (hex volta como #rrggbb)
+   */
+  function escurecer(color, intensidade = 0.3) {
+    if (typeof color !== "string") throw new TypeError("Cor deve ser string");
+    const amt = clamp(intensidade, 0, 1);
+
+    // Normaliza e detecta formato
+    const c = color.trim();
+    if (c.startsWith("#")) {
+      const { r, g, b } = hexToRgb(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return rgbToHex(nr, ng, nb);
+    }
+
+    if (c.toLowerCase().startsWith("rgb(")) {
+      const { r, g, b } = parseRgb(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return `rgb(${nr}, ${ng}, ${nb})`;
+    }
+
+    if (c.toLowerCase().startsWith("rgba(")) {
+      const { r, g, b, a } = parseRgba(c);
+      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
+      return `rgba(${nr}, ${ng}, ${nb}, ${a})`;
+    }
+
+    throw new Error(
+      "Formato de cor não suportado. Use hex (#rrggbb, #rgb), rgb() ou rgba().",
+    );
+
+    // === Helpers ===
+
+    function clamp(v, min, max) {
+      return Math.min(Math.max(v, min), max);
+    }
+
+    function hexToRgb(hex) {
+      let h = hex.replace("#", "").trim();
+      if (h.length === 3) {
+        // #abc -> #aabbcc
+        h = h
+          .split("")
+          .map((ch) => ch + ch)
+          .join("");
+      }
+      if (!/^[0-9a-f]{6}$/i.test(h)) {
+        throw new Error("Hex inválido.");
+      }
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return { r, g, b };
+    }
+
+    function rgbToHex(r, g, b) {
+      const toHex = (n) => n.toString(16).padStart(2, "0");
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+
+    function parseRgb(str) {
+      // rgb(34, 155, 141)
+      const m = str.match(
+        /rgb\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)/i,
+      );
+      if (!m) throw new Error("rgb() inválido.");
+      const r = clamp(parseInt(m[1], 10), 0, 255);
+      const g = clamp(parseInt(m[2], 10), 0, 255);
+      const b = clamp(parseInt(m[3], 10), 0, 255);
+      return { r, g, b };
+    }
+
+    function parseRgba(str) {
+      // rgba(34, 155, 141, 0.8)
+      const m = str.match(
+        /rgba\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*(\d*\.?\d+)\s*\)/i,
+      );
+      if (!m) throw new Error("rgba() inválido.");
+      const r = clamp(parseInt(m[1], 10), 0, 255);
+      const g = clamp(parseInt(m[2], 10), 0, 255);
+      const b = clamp(parseInt(m[3], 10), 0, 255);
+      const a = clamp(parseFloat(m[4]), 0, 1);
+      return { r, g, b, a };
+    }
+
+    function darkenRgb({ r, g, b }, frac) {
+      // Estrategia simples: multiplicar cada canal por (1 - frac)
+      // Mantém o tom geral e reduz brilho de forma previsível.
+      const f = 1 - frac;
+      const dr = Math.round(r * f);
+      const dg = Math.round(g * f);
+      const db = Math.round(b * f);
+      return {
+        r: clamp(dr, 0, 255),
+        g: clamp(dg, 0, 255),
+        b: clamp(db, 0, 255),
+      };
+    }
+  }
+
+  //Funçoes genericas de assitencia <<<
+
+  // Soma as durações do array (campo "duracao")
+  function somarDuracoes() {
+    // Se não é array ou está vazio, retorna zero direto
+    if (!Array.isArray(dadosdePausas) || dadosdePausas.length === 0) {
+      return {
+        totalSegundos: 1,
+        totalFormatado: "00:00:00",
+      };
+    }
+
+    const totalSegundos = dadosdePausas.reduce((acc, item) => {
+      // tenta pegar o campo; qualquer coisa inválida vira 0
+      if (item?.id === 0) return acc;
+      const s = converterParaSegundos(item?.duracao);
+      return acc + (Number.isFinite(s) ? s : 0);
+    }, 0);
+
+    return {
+      totalSegundos,
+      totalFormatado: converterParaTempo(totalSegundos),
+    };
+  }
+
   function criarObjetoFlutuante() {
     if (document.getElementById("FlutOB")) return;
 
@@ -1079,7 +1309,7 @@
 
     //Hlog(`Logou:${JSON.stringify(Logou)}`);
 
-    const Saida = exibirHora(LogouCalc, 1, config.TempoEscaladoHoras);
+    const Saida = exibirHora(LogouCalc, 1, verConfig().TempoEscaladoHoras);
 
     //Hlog(`Saida:${JSON.stringify(Saida)}`);
     //Hlog(`agora:${JSON.stringify(agora)}`);
@@ -1100,7 +1330,7 @@
   setInterval(oLoop, 1000);
 
   function oLoop() {
-    if (config.OBS_ATIVO) AtualizarTimerChat();
+    if (verConfig().OBS_ATIVO) AtualizarTimerChat();
     const time = document.getElementById("vTMA");
     const titulo = document.getElementById("tTMA");
     const tLogou = document.getElementById("tLogou");
@@ -1120,14 +1350,14 @@
       if (
         !config.pausalimitada ||
         !stt.Estouro ||
-        !config.SomEstouro ||
-        !config.notiEstouro ||
-        (!stt.Encontrado && !config.LogueManual) ||
+        !verConfig().SomEstouro ||
+        !verConfig().notiEstouro ||
+        (!stt.Encontrado && !verConfig().LogueManual) ||
         !Estlogado
       ) {
         Hwarn(
           "Estouro de pausa finalizado" +
-            (!stt.Encontrado && !config.LogueManual)
+            (!stt.Encontrado && !verConfig().LogueManual)
             ? " status Perdido"
             : "",
         );
@@ -1140,9 +1370,9 @@
 
     if (!time || !titulo || !vLogou || !vSaida || !vLogado || !vFalta) return;
 
-    if (config.LogueManual !== stt.LogueManual) {
-      tLogou.textContent = config.LogueManual ? "logou:M" : "logou:";
-      stt.LogueManual = config.LogueManual;
+    if (verConfig().LogueManual !== stt.LogueManual) {
+      tLogou.textContent = verConfig().LogueManual ? "logou:M" : "logou:";
+      stt.LogueManual = verConfig().LogueManual;
     }
 
     const agora = gerarDataHora();
@@ -1173,7 +1403,7 @@
     });
 
     titulo.textContent = stt.Encontrado
-      ? dadosPrimLogue === "-?-" && !config.LogueManual
+      ? dadosPrimLogue === "-?-" && !verConfig().LogueManual
         ? "Sem login"
         : DDPausa.NdeIdAtivo === 0 && DDPausa.statusAtual === "Online"
           ? "Disponivel"
@@ -1210,7 +1440,7 @@
     if (!InfoV) {
     } else if (
       stt.Encontrado ||
-      config.LogueManual ||
+      verConfig().LogueManual ||
       stt.AbaPausas ||
       stt.AbaConfig
     ) {
@@ -1231,13 +1461,13 @@
         "SepCVal4",
         "cFalta",
       ],
-      stt.Encontrado || config.LogueManual,
+      stt.Encontrado || verConfig().LogueManual,
     );
     verificarMouse(
       ["SepCVal2"],
-      config.LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
+      verConfig().LogueManual && stt.Encontrado ? 1 : stt.Encontrado ? 1 : 0,
     );
-    verificarMouse(["cTMA"], !config.LogueManual || stt.Encontrado);
+    verificarMouse(["cTMA"], !verConfig().LogueManual || stt.Encontrado);
 
     verificarMouse(["SepCVal5", "cDataX"], config.TesteHora);
 
@@ -1253,7 +1483,7 @@
 
     time.textContent = !stt.Encontrado
       ? "Encontrado"
-      : dadosPrimLogue === "-?-" && !config.LogueManual
+      : dadosPrimLogue === "-?-" && !verConfig().LogueManual
         ? "Inicial"
         : arme
           ? tempoEncurtado(arme)
@@ -1264,9 +1494,9 @@
 
     let DadosAlterPrimLogue = dadosPrimLogue !== "-?-" ? dadosPrimLogue : agora;
 
-    const Logou = config.LogueManual
+    const Logou = verConfig().LogueManual
       ? dadosLogueManu
-      : config.logueSalvo
+      : verConfig().logueSalvo
         ? DadosAlterPrimLogue
         : 0;
 
@@ -1292,7 +1522,7 @@
       //Hlog(`DadosAlterPrimLogue:${JSON.stringify(DadosAlterPrimLogue)}`);
 
       if (
-        (!config.LogueManual &&
+        (!verConfig().LogueManual &&
           compararDatas(DadosAlterPrimLogue, newlog) &&
           DDPausa.statusAtual &&
           !["Offline", "---", ""].includes(DDPausa.statusAtual)) ||
@@ -1328,7 +1558,7 @@
       AsMud.Saida = TempoPausas.Saida;
     }
 
-    if (!config.LogueManual) {
+    if (!verConfig().LogueManual) {
       if (
         !DDPausa.inicioUltimaP ||
         !DDPausa.inicioUltimaP.data ||
@@ -1337,6 +1567,11 @@
       ) {
         return;
       }
+    }
+
+    if (stt.InicioCodigo) {
+      seDeveResetar();
+      stt.InicioCodigo = 0;
     }
 
     TempoPausas.Falta = oshorarios.Falta;
@@ -1374,11 +1609,11 @@
 
     //Hlog(`elimi: ${elimi}`);
 
-    if (config.pausalimitada && config.notiEstouro) {
+    if (config.pausalimitada && verConfig().notiEstouro) {
       stt.Estouro = compararDatas(agora, TempoPausas.Estouro);
       atualizarComoff(stt.Estouro, "cTMA", Ccor.Alerta);
 
-      if (!stt.bipando && stt.Estouro && config.SomEstouro && Estlogado) {
+      if (!stt.bipando && stt.Estouro && verConfig().SomEstouro && Estlogado) {
         stt.bipando = 1;
         const [aano, mmes, ddia] = agora.data.split("-");
 
@@ -2101,14 +2336,47 @@
     return minhaCaixa;
   }
 
-  async function SalvandoVariConfig(modo = 0) {
-    if (config.VoltarPad) {
-      for (const chave in configPadrao) {
-        config[chave] = configPadrao[chave];
+  function seDeveResetar() {
+    let vaiResetar = 0;
+
+    if (config.versionSalva == undefined) {
+      Hlog("seDeveResetar versionSalva undefined");
+      vaiResetar = 1;
+    } else if (config.versionSalva) {
+      const [nu, nd, nt, nq] = GM_info.script.version.split(".");
+
+      const [onu, ond, ont, onq] = config.versionSalva.split(".");
+
+      if (nu > onu) {
+        Hlog("seDeveResetar Nova versão exige reset");
+        vaiResetar = 1;
       }
+    } else {
+      Hlog("seDeveResetar config.versionSalva false");
+      vaiResetar = 1;
+    }
+
+    Hlog("seDeveResetar Versão atual: ", GM_info.script.version);
+
+    if (vaiResetar) {
+      config.VoltarPad = 1;
+      SalvandoVariConfig(1);
+      Hlog("seDeveResetar reset realizado");
+    }
+  }
+
+  async function SalvandoVariConfig(modo) {
+    if (config.VoltarPad) {
+      configUser = {};
+
       for (const chave in CorPad) {
         Ccor[chave] = CorPad[chave];
       }
+
+      for (const chave in configPadrao) {
+        config[chave] = configPadrao[chave];
+      }
+
       atualizarVisual();
       const c = document.getElementById("CaixaConfig");
       if (c) {
@@ -2116,13 +2384,6 @@
         stt.AbaConfig = 0;
       }
     }
-
-    const AsVari = {
-      DDPausa: { ...DDPausa },
-      Ccor: { ...Ccor },
-      TempoPausas: { ...TempoPausas },
-      config: { ...config },
-    };
 
     /**
      * aplicarConfiguracao - aplica dados de configuração aos objetos globais
@@ -2146,13 +2407,27 @@
         a("dados.config", dados.config);
       }
 
+      if (dados.configUser) {
+        Object.assign(configUser, dados.configUser);
+        a("dados.configUser", dados.configUser);
+      }
+
       function a(b, c) {
         Hlog(`Recuperado ${b}: ${JSON.stringify(c)}`);
       }
     }
 
-    if (modo && stt.GetInicial) {
+    if (modo) {
+      const AsVari = {
+        DDPausa: { ...DDPausa },
+        Ccor: { ...Ccor },
+        TempoPausas: { ...TempoPausas },
+        config: { ...config },
+        configUser: { ...configUser },
+      };
+
       await AddOuAtuIindexdb(ChaveConfig, AsVari);
+
       Hlog(`Salvo ${ChaveConfig}: ${JSON.stringify(AsVari)}`);
     } else {
       aplicarConfiguracao(dadosSalvosConfi);
@@ -2305,8 +2580,9 @@
       });
       const horaInputCaiHM = document.createElement("div");
       horaInputCaiHM.style.cssText = `display: flex; align-items: center;`;
-      const [horasS, minutosS, segundosS] =
-        config.TempoEscaladoHoras.split(":").map(Number);
+      const [horasS, minutosS, segundosS] = verConfig()
+        .TempoEscaladoHoras.split(":")
+        .map(Number);
       const horaInputTE = entradatempo(
         "HoraEsc",
         1,
@@ -2329,9 +2605,9 @@
         const horarioFormatado = `${horaFormatada}:${minutoFormatado}:${segundos}`;
 
         // Salva na variável
-        config.TempoEscaladoHoras = horarioFormatado;
+        configUser.TempoEscaladoHoras = horarioFormatado;
 
-        Hlog("config.TempoEscaladoHoras Mudou");
+        Hlog("configUser.TempoEscaladoHoras Mudou");
         SalvandoVariConfig(1);
 
         horaInputTE.value = "";
@@ -2435,10 +2711,10 @@
 
       const logueManualC = criarBotaoSlide2(
         "LogManu",
-        config.LogueManual,
+        verConfig().LogueManual,
         () => {
-          config.LogueManual = !config.LogueManual;
-          if (config.LogueManual) {
+          configUser.LogueManual = !verConfig().LogueManual;
+          if (verConfig().LogueManual) {
             const [horasIm, minutosIm] =
               TempoPausas.Logou.split(":").map(Number);
             if (horaInputlogueManual.value === "")
@@ -2607,9 +2883,9 @@
     const TimerCh = criarLinhaTextoComBot2(
       "TimerCh",
       "Timer No Chat",
-      config.OBS_ATIVO,
+      verConfig().OBS_ATIVO,
       () => {
-        if (config.OBS_ATIVO) {
+        if (verConfig().OBS_ATIVO) {
           desligarBootstrapEMonitoramento();
         } else {
           retomarObservacao();
@@ -2623,20 +2899,20 @@
     const IgEst = criarLinhaTextoComBot2(
       "NotEst",
       "Notificar Estouro",
-      config.notiEstouro,
+      verConfig().notiEstouro,
       () => {
-        config.notiEstouro = !config.notiEstouro;
+        configUser.notiEstouro = !verConfig().notiEstouro;
         atualizarVisual();
 
-        if (!config.notiEstouro) atualizarComoff(0, "cTMA", Ccor.Alerta);
+        if (!verConfig().notiEstouro) atualizarComoff(0, "cTMA", Ccor.Alerta);
       },
     );
     const IgEstSom = criarLinhaTextoComBot2(
       "SomEst",
       "Som",
-      config.SomEstouro,
+      verConfig().SomEstouro,
       () => {
-        config.SomEstouro = !config.SomEstouro;
+        configUser.SomEstouro = !verConfig().SomEstouro;
         atualizarVisual();
       },
     );
@@ -2673,9 +2949,9 @@
       const item1Modos = criarLinhaTextoComBot2(
         "logueSalvo",
         "Primeiro Logue",
-        config.logueSalvo,
+        verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
         },
       );
@@ -2683,9 +2959,9 @@
       const item2Modos = criarLinhaTextoComBot2(
         "Recalc",
         "Recalcular",
-        !config.logueSalvo,
+        !verConfig().logueSalvo,
         () => {
-          config.logueSalvo = !config.logueSalvo;
+          configUser.logueSalvo = !verConfig().logueSalvo;
           atualizarVisual();
         },
       );
@@ -3039,13 +3315,13 @@
     if (CaiDPa) CaiDPa.style.backgroundColor = Ccor.Config;
 
     [
-      ["TimerCh", config.OBS_ATIVO],
-      ["LogManu", config.LogueManual],
+      ["TimerCh", verConfig().OBS_ATIVO],
+      ["LogManu", verConfig().LogueManual],
       ["TFuso", config.TesteHora],
-      ["NotEst", config.notiEstouro],
-      ["logueSalvo", config.logueSalvo],
-      ["Recalc", !config.logueSalvo],
-      ["SomEst", config.SomEstouro],
+      ["NotEst", verConfig().notiEstouro],
+      ["logueSalvo", verConfig().logueSalvo],
+      ["Recalc", !verConfig().logueSalvo],
+      ["SomEst", verConfig().SomEstouro],
       ["IdIForcSalv", stt.ForceSalv],
       ["idIgMeu", stt.eMeuIg],
     ].forEach(([g, t]) => {
@@ -3232,81 +3508,6 @@
     //Hlog(`Pausas ${JSON.stringify(dadosdePausas)}`);
 
     return caixa;
-  }
-
-  /**
-   * Encurta um tempo para o menor formato possível.
-   * Entrada: "HH:MM:SS" | "MM:SS" | "SS" (string) OU número de segundos (inteiro).
-   * Saída: "HH:MM:SS" | "MM:SS" | "SS"
-   */
-  function tempoEncurtado(input) {
-    // --- Normaliza entrada para total de segundos (inteiro) ---
-    let totalSeg;
-
-    if (typeof input === "number" && Number.isFinite(input)) {
-      totalSeg = Math.trunc(input);
-    } else if (typeof input === "string") {
-      const str = input.trim();
-      // Detecta sinal
-      const negativo = str.startsWith("-");
-      const limpo = negativo ? str.slice(1) : str;
-
-      const partes = limpo.split(":").map((p) => p.trim());
-      if (partes.some((p) => p === "" || isNaN(Number(p)))) {
-        throw new Error(`Formato inválido: "${input}"`);
-      }
-
-      let h = 0,
-        m = 0,
-        s = 0;
-      if (partes.length === 3) {
-        [h, m, s] = partes.map(Number);
-      } else if (partes.length === 2) {
-        [m, s] = partes.map(Number);
-      } else if (partes.length === 1) {
-        [s] = partes.map(Number);
-      } else {
-        throw new Error(`Formato inválido: "${input}"`);
-      }
-
-      if (m < 0 || s < 0 || h < 0)
-        throw new Error(
-          `Valores negativos não são permitidos nas partes: "${input}"`,
-        );
-      if (m >= 60 || s >= 60) {
-        // Aceitamos mm/ss >= 60? Se preferir, pode normalizar; aqui vamos rejeitar:
-        // para normalizar, comente o throw e deixe passar (iremos somar abaixo).
-        // throw new Error(`Minutos/segundos devem ser < 60: "${input}"`);
-      }
-
-      totalSeg = h * 3600 + m * 60 + s;
-      if (negativo) totalSeg = -totalSeg;
-    } else {
-      throw new Error(
-        'Entrada deve ser string "HH:MM:SS" | "MM:SS" | "SS" ou número de segundos.',
-      );
-    }
-
-    // --- Constrói saída no menor formato possível ---
-    const negativo = totalSeg < 0;
-    const abs = Math.abs(totalSeg);
-
-    const horas = Math.floor(abs / 3600);
-    const minutos = Math.floor((abs % 3600) / 60);
-    const segundos = abs % 60;
-
-    const pad2 = (n) => String(n).padStart(2, "0");
-
-    let corpo;
-    if (horas > 0) {
-      corpo = `${horas}:${pad2(minutos)}:${pad2(segundos)}`;
-    } else if (minutos > 0) {
-      corpo = `${minutos}:${pad2(segundos)}`;
-    } else {
-      corpo = `${segundos}`; // sem zero-padding em SS puro
-    }
-
-    return negativo ? `-${corpo}` : corpo;
   }
 
   // =====================================
@@ -3596,109 +3797,6 @@
   };
 
   /**
-   * Escurece uma cor (hex, rgb, rgba) reduzindo cada canal por uma fração.
-   * @param {string} color - Ex: "#229b8d", "#2a9", "rgb(34,155,141)", "rgba(34,155,141,0.8)"
-   * @param {number} intensidade - Valor entre 0 e 1 (0.15 = 15% mais escuro)
-   * @returns {string} - Cor no mesmo formato de entrada (hex volta como #rrggbb)
-   */
-  function escurecer(color, intensidade = 0.3) {
-    if (typeof color !== "string") throw new TypeError("Cor deve ser string");
-    const amt = clamp(intensidade, 0, 1);
-
-    // Normaliza e detecta formato
-    const c = color.trim();
-    if (c.startsWith("#")) {
-      const { r, g, b } = hexToRgb(c);
-      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
-      return rgbToHex(nr, ng, nb);
-    }
-
-    if (c.toLowerCase().startsWith("rgb(")) {
-      const { r, g, b } = parseRgb(c);
-      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
-      return `rgb(${nr}, ${ng}, ${nb})`;
-    }
-
-    if (c.toLowerCase().startsWith("rgba(")) {
-      const { r, g, b, a } = parseRgba(c);
-      const { r: nr, g: ng, b: nb } = darkenRgb({ r, g, b }, amt);
-      return `rgba(${nr}, ${ng}, ${nb}, ${a})`;
-    }
-
-    throw new Error(
-      "Formato de cor não suportado. Use hex (#rrggbb, #rgb), rgb() ou rgba().",
-    );
-
-    // === Helpers ===
-
-    function clamp(v, min, max) {
-      return Math.min(Math.max(v, min), max);
-    }
-
-    function hexToRgb(hex) {
-      let h = hex.replace("#", "").trim();
-      if (h.length === 3) {
-        // #abc -> #aabbcc
-        h = h
-          .split("")
-          .map((ch) => ch + ch)
-          .join("");
-      }
-      if (!/^[0-9a-f]{6}$/i.test(h)) {
-        throw new Error("Hex inválido.");
-      }
-      const r = parseInt(h.slice(0, 2), 16);
-      const g = parseInt(h.slice(2, 4), 16);
-      const b = parseInt(h.slice(4, 6), 16);
-      return { r, g, b };
-    }
-
-    function rgbToHex(r, g, b) {
-      const toHex = (n) => n.toString(16).padStart(2, "0");
-      return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-    }
-
-    function parseRgb(str) {
-      // rgb(34, 155, 141)
-      const m = str.match(
-        /rgb\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*\)/i,
-      );
-      if (!m) throw new Error("rgb() inválido.");
-      const r = clamp(parseInt(m[1], 10), 0, 255);
-      const g = clamp(parseInt(m[2], 10), 0, 255);
-      const b = clamp(parseInt(m[3], 10), 0, 255);
-      return { r, g, b };
-    }
-
-    function parseRgba(str) {
-      // rgba(34, 155, 141, 0.8)
-      const m = str.match(
-        /rgba\s*\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*(\d*\.?\d+)\s*\)/i,
-      );
-      if (!m) throw new Error("rgba() inválido.");
-      const r = clamp(parseInt(m[1], 10), 0, 255);
-      const g = clamp(parseInt(m[2], 10), 0, 255);
-      const b = clamp(parseInt(m[3], 10), 0, 255);
-      const a = clamp(parseFloat(m[4]), 0, 1);
-      return { r, g, b, a };
-    }
-
-    function darkenRgb({ r, g, b }, frac) {
-      // Estrategia simples: multiplicar cada canal por (1 - frac)
-      // Mantém o tom geral e reduz brilho de forma previsível.
-      const f = 1 - frac;
-      const dr = Math.round(r * f);
-      const dg = Math.round(g * f);
-      const db = Math.round(b * f);
-      return {
-        r: clamp(dr, 0, 255),
-        g: clamp(dg, 0, 255),
-        b: clamp(db, 0, 255),
-      };
-    }
-  }
-
-  /**
    * ADDCaixaDAviso - cria caixa de diálogo confirmação (Sim/Não)
    * @param {string} titulo - título do diálogo
    * @param {Function} funcao - callback ao clicar em "Sim"
@@ -3785,6 +3883,24 @@
 
   //partes do times >>>
 
+  // ========= ESTADO =========
+
+  // Referências globais para que possamos desconectar depois
+  let lifecycleObs = null; // observer que monitora sumiço/volta do tablist
+  let docObs = null; // observer temporário usado até o tablist aparecer
+  let tablistRef = null; // referência atual do [data-test-id="header-tablist"]
+
+  /** @typedef {{ id: string, datatime: string|null, nome: string|null }} TicketInfo */
+
+  let ticketsObservados = [];
+
+  /** @type {Map<string, Function>} */
+  const ticketDebouncers = new Map();
+
+  let tooltipObserver = null;
+
+  let listaTicketCabecalho = [];
+
   // ========= HELPERS =========
   function debounce(fn, wait) {
     let t;
@@ -3863,7 +3979,7 @@
   }
 
   // Helper: root do ticket (mesmo seletor usado em observarTicket)
-  function getTicketRoot(id) {
+  function pegarConteinerChat(id) {
     return document.querySelector(
       `[data-ticket-id="${CSS.escape(id)}"] [data-test-id="omni-log-container"]`,
     );
@@ -3873,45 +3989,51 @@
   function SincronizarTicketsObservados() {
     Hlog("Sincronizando tickets observados...");
 
-    const atual = ObterEntityId().ids.map(String); // garante string
+    const idsAtual = ObterEntityId().ids.map(String); // garante string
 
-    const key = atual.join("|");
-    if (key === lastIdsKey) return;
-    lastIdsKey = key;
+    const idsAtualLimpo = [];
+    const idsNaLista = [];
+    const idsRemovidos = [];
+    const idsNovos = [];
 
-    const setAtual = new Set(atual);
-    const existentes = new Set(ticketsSet.keys());
+    idsAtual.forEach((ids) => {
+      const temLetra = /[a-zA-Z]/.test(ids);
+      if (!temLetra) {
+        idsAtualLimpo.push(ids);
+      }
+    });
 
-    // IDs novos (apareceram na aba)
-    const novos = atual.filter((id) => !existentes.has(id));
+    listaTicketCabecalho.forEach((linhas) => {
+      if (!idsNaLista.includes(linhas.id)) {
+        idsNaLista.push(linhas.id);
+      }
 
-    // IDs removidos (sumiram da aba)
-    const removidos = [...existentes].filter((id) => !setAtual.has(id));
+      if (!idsAtualLimpo.includes(linhas.id)) {
+        idsRemovidos.push(linhas.id);
+      }
+    });
 
-    // --- Adicionar novos ---
-    if (novos.length) {
-      novos.forEach((id) => {
-        ticketsSet.set(id, {
-          id,
-          datatime: null,
-          nome: null,
-          seqQtd: null,
-          seqPrimeiroDatetime: null,
-          status: null,
-          QuemAt: null,
-          wpp: null,
-        });
+    Hlog(`idsRemovidos: ${idsRemovidos}`);
 
-        observarTicket(id);
-        Hlog(`Novo ID observado: ${id}`);
-      });
-    }
+    Hlog(`idsNaLista: ${idsNaLista}`);
+
+    idsAtualLimpo.forEach((id) => {
+      if (!idsNaLista.includes(id)) {
+        idsNovos.push(id);
+      }
+    });
+
+    Hlog(`idsNovos: ${idsNovos}`);
+
+    //gfg
+    //alistaNova.filter(item => item.id !== 13);
 
     // --- Verificar/reconectar os já existentes (anteriores) ---
     // Para todos os IDs que ainda estão na aba agora
-    atual.forEach((id) => {
-      const jaTemObserver = ticketObservers.has(id);
-      if (!jaTemObserver) {
+    idsAtualLimpo.forEach((id) => {
+      const observerExiste = ticketsObservados.includes(id);
+
+      if (!observerExiste) {
         // Não há observer para um ID que está visível → adicionar
         observarTicket(id);
         Hlog(`Observer faltando para ID existente; adicionado: ${id}`);
@@ -3920,8 +4042,8 @@
 
       // Há observer, mas o root pode ter sido recriado/desconectado
       // Se não houver root ou não estiver conectado, reconecta
-      const root = getTicketRoot(id);
-      if (!root || !root.isConnected) {
+      const ConteinerChat = pegarConteinerChat(id);
+      if (!ConteinerChat || !ConteinerChat.isConnected) {
         try {
           pararObservacaoTicket(id); // desconecta o antigo com segurança
         } catch {
@@ -3933,39 +4055,22 @@
     });
 
     // --- Remover os que saíram ---
-    if (removidos.length) {
-      removidos.forEach((id) => {
+    if (idsRemovidos.length) {
+      idsRemovidos.forEach((id) => {
         pararObservacaoTicket(id);
-        ticketsSet.delete(id);
+        const listaLimpa = listaTicketCabecalho.filter(
+          (item) => item.id !== id,
+        );
+        listaTicketCabecalho = listaLimpa;
         Hlog(`ID removido e observador limpo: ${id}`);
       });
     }
-
-    // Exibe tudo (debug)
-    logTicketsSet();
-  }
-
-  // ========= LOG DO MAP (formato objeto como você pediu) =========
-  function logTicketsSet() {
-    const pretty =
-      "{" +
-      Array.from(ticketsSet.values())
-        .map(
-          (v) =>
-            `${v.id}: { id: ${v.id}, datatime: ${v.datatime}, nome: ${JSON.stringify(
-              v.nome,
-            )}, seqQtd: ${v.seqQtd}, seqPrimeiroDatetime: ${v.seqPrimeiroDatetime}, status: ${v.status}, QuemAt: ${v.QuemAt}, wpp: ${v.wpp}  `,
-        )
-        .join(", ") +
-      "}";
-
-    Hlog(`ticketsSet = ${pretty}`);
   }
 
   // ========= OBSERVAÇÃO DE TICKET =========
   async function observarTicket(id) {
     // Evita criar mais de um observer para o mesmo ticket
-    if (ticketObservers.has(id)) return;
+    if (ticketsObservados.includes(id)) return;
 
     // Função que localiza o container de logs do ticket pelo data-ticket-id
     const selector = () =>
@@ -3993,7 +4098,7 @@
     if (!ticketDebouncers.has(id)) {
       ticketDebouncers.set(
         id,
-        debounce(() => handleTicketChange(id), DEBOUNCE_MS),
+        debounce(() => atualizarMudancaTicket(id), config.DEBOUNCE_MS),
       );
     }
 
@@ -4007,25 +4112,39 @@
     });
 
     // 👉 Executa imediatamente para capturar o estado inicial (ex.: datetime atual)
-    handleTicketChange(id);
+    await atualizarMudancaTicket(id);
+    addContagem(id);
+    //Hlog("atualizarMudancaTicket Chamado");
 
     // Observa adições/remoções de nós dentro do container, inclusive em subárvores
     obs.observe(root, { childList: true, subtree: true });
 
     // Armazena o observer para evitar duplicações e permitir controle futuro
-    ticketObservers.set(id, obs);
+    const item = { id: id, obs: obs };
+
+    ticketsObservados.push(item);
+  }
+
+  function removeTicket(id) {
+    const index = ticketsObservados.findIndex((item) => item.id === id);
+    if (index !== -1) ticketsObservados.splice(index, 1);
   }
 
   function pararObservacaoTicket(id) {
-    const obs = ticketObservers.get(id);
-    if (obs) {
+    let ticket;
+
+    ticketsObservados.forEach((item) => {
+      if (item.id == id) ticket = item.obs;
+    });
+
+    if (ticket) {
       try {
-        obs.disconnect();
+        ticket.disconnect();
       } catch {
         /* noop */
       }
 
-      ticketObservers.delete(id);
+      removeTicket(id);
     }
     if (ticketDebouncers.has(id)) {
       ticketDebouncers.delete(id);
@@ -4036,7 +4155,7 @@
   }
 
   // ========= ENCONTRAR ÚLTIMO TIMESTAMP =========
-  function EncontrarOUltimoTime(id) {
+  function varrerChat(id) {
     try {
       const cssEscape =
         window.CSS && typeof CSS.escape === "function"
@@ -4109,8 +4228,16 @@
           }
         }
 
+        const itemTextoMensagem = it.querySelector(
+          '[data-test-id="omni-log-omni-to-ag-comment"]',
+        );
+
+        const textoMensagem = itemTextoMensagem
+          ? itemTextoMensagem.textContent
+          : null;
+
         if (datatime || nome) {
-          ultimo = { index: i, datatime, nome, elemento: it };
+          ultimo = { index: i, datatime, nome, elemento: it, textoMensagem };
           break;
         }
       }
@@ -4188,109 +4315,79 @@
         ultimoDatetime: ultimo.datatime,
         ultimoNome: ultimo.nome,
         elemento: ultimo.elemento,
-
-        // nova ação
-        sequencia: {
-          nome: ultimo.nome,
-          quantidade: count,
-          primeiroDatetime: primeiroDatetimeDaSequencia,
-        },
+        quantidade: count,
+        primeiroDatetime: primeiroDatetimeDaSequencia,
+        ultimoTextoMensagem: ultimo.textoMensagem,
       };
     } catch (err) {
-      console.error("Erro em EncontrarOUltimoTime:", err);
+      console.error("Erro em varrerChat:", err);
       return null;
     }
   }
 
   // ========= CALLBACK DE MUDANÇA DO TICKET =========
-  function handleTicketChange(id) {
-    const info = EncontrarOUltimoTime(id);
-    const ostatus = getStatusAntesDoTicket(id).status;
-    const Oatrib = EncontrarAtribuido(id);
-    const QuemAt = Oatrib.Nome;
-    const Ewpp = Oatrib.wpp;
-    const prev = ticketsSet.get(id) ?? {
-      id,
-      datatime: null,
-      nome: null,
-      seqQtd: null,
-      seqPrimeiroDatetime: null,
-      status: null,
-      QuemAt: null,
-      wpp: null,
-    };
+  function atualizarMudancaTicket(id) {
+    const chat = varrerChat(id);
 
-    if (!info) {
+    if (!chat) {
       Hlog(`(sem dados) ticket ${id}, mantendo anterior`);
       return;
     }
 
-    // --- Compatibilidade com retorno antigo e novo ---
-    // Antigo:  { datatime, nome }
-    // Novo:    { ultimoDatetime, ultimoNome, sequencia: { nome, quantidade, primeiroDatetime } }
-    const datatimeAtual = info.ultimoDatetime ?? info.datatime ?? null;
-    const nomeAtual = info.ultimoNome ?? info.nome ?? null;
+    let itemdaLista = {};
 
-    const seqQtdAtual =
-      info.sequencia && typeof info.sequencia.quantidade === "number"
-        ? info.sequencia.quantidade
-        : null;
+    itemdaLista.id = id;
+    itemdaLista.setor = null;
+    itemdaLista.status = null;
+    itemdaLista.agente = null;
+    itemdaLista.UltimoTime = chat.ultimoDatetime || null;
+    itemdaLista.nomeCliente = null;
+    itemdaLista.nomeUltimaMens = chat.ultimoNome || null;
+    itemdaLista.ultimoTextoMensagem = chat.ultimoTextoMensagem || null;
+    itemdaLista.NumeroMensagensSequencia = chat.quantidade || null;
+    itemdaLista.PrimeiroDateTimeSequencia = chat.primeiroDatetime || null;
 
-    const seqPrimeiroDatetimeAtual =
-      info.sequencia && info.sequencia.primeiroDatetime
-        ? info.sequencia.primeiroDatetime
-        : null;
+    let itemdaListaAnterior = {};
 
-    // --- Detectar mudanças ---
-    const changedDate = datatimeAtual !== prev.datatime;
-    const changedName = nomeAtual !== prev.nome;
-    const changedSeqQtd = seqQtdAtual !== prev.seqQtd;
-    const changedSeqPrimeiro =
-      seqPrimeiroDatetimeAtual !== prev.seqPrimeiroDatetime;
+    if (!listaTicketCabecalho.length) {
+      listaTicketCabecalho.push(itemdaLista);
+      Hlog(`Adicionado a listaTicketCabecalho ${id}`);
+    } else {
+      const listaNTicket = [];
+      listaTicketCabecalho.forEach((itemLista) => {
+        listaNTicket.push(itemLista.id);
+        if (itemLista.id == id) {
+          if (itemdaLista != itemLista) {
+            Object.keys(itemLista).forEach((chave) => {
+              if (
+                chave == "nomeCliente" &&
+                chat.ultimoNome &&
+                itemLista.agente &&
+                chat.ultimoNome != itemLista.agente
+              ) {
+                itemdaLista[chave] = chat.ultimoNome;
+              }
 
-    if (
-      changedDate ||
-      changedName ||
-      changedSeqQtd ||
-      changedSeqPrimeiro ||
-      ostatus
-    ) {
-      ticketsSet.set(id, {
-        id,
-        datatime: datatimeAtual,
-        nome: nomeAtual,
-        seqQtd: seqQtdAtual,
-        seqPrimeiroDatetime: seqPrimeiroDatetimeAtual,
-        status: ostatus,
-        QuemAt: QuemAt,
-        wpp: Ewpp,
+              if (itemdaLista[chave] !== itemLista[chave]) {
+                itemLista[chave] = itemdaLista[chave];
+
+                Hlog(`Atualizado ${id}: ${chave} = ${itemLista[chave]}`);
+              }
+            });
+          } else {
+            Hlog(`(sem mudança) ticket ${id}`);
+          }
+        }
       });
 
-      if (changedDate) {
-        Hlog(`Atualizado datatime do ticket ${id}: ${datatimeAtual}`);
+      if (!listaNTicket.includes(id)) {
+        listaTicketCabecalho.push(itemdaLista);
+        Hlog(`Adicionado a lista: ${id}`);
       }
-      if (changedName) {
-        Hlog(`Atualizado nome do ticket ${id}: ${nomeAtual}`);
-      }
-      if (changedSeqQtd) {
-        Hlog(
-          `Atualizada sequência do mesmo remetente no ticket ${id}: quantidade = ${seqQtdAtual}`,
-        );
-      }
-      if (changedSeqPrimeiro) {
-        Hlog(
-          `Atualizado primeiro datetime da sequência no ticket ${id}: ${seqPrimeiroDatetimeAtual}`,
-        );
-      }
-
-      logTicketsSet();
-      if (ostatus) {
-        const alis = EstaResolvido(id);
-        if (alis.eMeu && !alis.Resol && ticketsSet.has(id).wpp) addContagem(id);
-      }
-    } else {
-      Hlog(`(sem mudança) ticket ${id}`);
     }
+
+    Hlog(`listaTicketCabecalho: `);
+    Hlog(listaTicketCabecalho);
   }
 
   // ========= BOOTSTRAP =========
@@ -4359,7 +4456,7 @@
       }
       if (!tablist) {
         const t = document.querySelector(SELECTOR);
-        if (t && config.OBS_ATIVO) {
+        if (t && verConfig().OBS_ATIVO) {
           // respeite a flag
           tablist = conectarNoTablist(t);
           try {
@@ -4387,7 +4484,7 @@
 
     // Debounce do sync (evita tempestade de eventos)
     const syncDebounced = debounce(() => {
-      if (!config.OBS_ATIVO) return;
+      if (!verConfig().OBS_ATIVO) return;
       try {
         SincronizarTicketsObservados();
       } catch (e) {
@@ -4417,7 +4514,7 @@
     }
 
     tooltipObserver = new MutationObserver((mutations) => {
-      if (!config.OBS_ATIVO) return;
+      if (!verConfig().OBS_ATIVO) return;
 
       for (const m of mutations) {
         if (m.type !== "childList") continue;
@@ -4486,7 +4583,7 @@
 
   function desligarBootstrapEMonitoramento(motivo = "desligado manualmente") {
     // 1) Bloqueia novas conexões durante a limpeza
-    config.OBS_ATIVO = false;
+    configUser.OBS_ATIVO = false;
 
     // 2) Desconecta observers "globais"
     __safeDisconnect(tooltipObserver); // criado em iniciarObservacaoTooltip
@@ -4500,27 +4597,21 @@
 
     tablistRef = null; // solta referência
 
-    // 3) Para observação de cada ticket atualmente observado
-    if (ticketsSet && typeof ticketsSet.keys === "function") {
-      // se for Map<string, {...}>
-      for (const id of ticketsSet.keys()) {
+    if (listaTicketCabecalho.length) {
+      for (const linha of listaTicketCabecalho) {
         try {
-          pararObservacaoTicket(id); // sua função já desconecta o MutationObserver e limpa debouncer do ticket
+          pararObservacaoTicket(linha.id);
         } catch (e) {
-          Hwarn(`Erro ao pararObservacaoTicket(${id}):`, e);
+          Hwarn(`Erro ao pararObservacaoTicket(${linha.id}):`, e);
         }
       }
     }
-
-    // 4) (Opcional) Limpa estruturas auxiliares se existirem
-    if (ticketObservers && ticketObservers.clear) ticketObservers.clear();
-    if (ticketDebouncers && ticketDebouncers.clear) ticketDebouncers.clear();
 
     Hlog(`Monitoramento desligado: ${motivo}`);
   }
 
   function retomarObservacao(motivo = "retomado") {
-    config.OBS_ATIVO = true;
+    configUser.OBS_ATIVO = true;
 
     // Recria o observer do tablist se o elemento existir
     const t = document.querySelector('[data-test-id="header-tablist"]');
@@ -4602,31 +4693,214 @@
     }
   }
 
-  function EncontrarAtribuido(id) {
-    const oAtribuido = ticketsSet.has(id).QuemAt;
-    const wppI = ticketsSet.has(id).wpp;
-    if (oAtribuido && wppI) return { Nome: oAtribuido, wpp: wppI };
-    // 1. Container do ticket
-    const ticket = document.querySelector(
+  function EncontrarAgenteESetor(id) {
+    const conteinerDoTicket = document.querySelector(
       `[data-test-id="ticket-${id}-standard-layout"]`,
     );
-    if (!ticket) return { Nome: null, wpp: null };
 
-    // 2. Campo de agente atribuído
-    const assigneeField = ticket.querySelector(
+    if (!conteinerDoTicket) return { agente: null, setor: null };
+
+    const linhaAtribuido = conteinerDoTicket.querySelector(
       '[data-test-id="assignee-field-selected-agent-tag"]',
     );
-    if (!assigneeField) return { Nome: null, wpp: null };
 
-    // 3. Elementos que possuem atributo title
-    const elementosComTitle = assigneeField.querySelectorAll("[title]");
-    if (elementosComTitle.length < 2) return { Nome: null, wpp: null };
+    if (!linhaAtribuido) return { agente: null, setor: null };
 
-    let wpp = assigneeField.textContent.includes("WhatsApp") ? 1 : 0;
+    const elementosComTitle = linhaAtribuido.querySelectorAll("[title]");
+    if (elementosComTitle.length < 2) return { agente: null, setor: null };
 
-    // 4. Retorna o title do segundo item
-    return { Nome: elementosComTitle[1].getAttribute("title"), wpp: wpp };
+    return {
+      agente: elementosComTitle[1].getAttribute("title"),
+      setor: elementosComTitle[0].getAttribute("title"),
+    };
   }
+
+  function marcarFaltaPreencher(id) {
+    const conteinerId = document.querySelector(
+      `[data-test-id="ticket-${CSS.escape(id)}-standard-layout"]`,
+    );
+    if (!conteinerId) return null;
+
+    const caixaErro = conteinerId?.querySelector(
+      '[data-test-id="ticket_saving_error_notification"]',
+    );
+    const erroNaTela = caixaErro ? 1 : 0;
+
+    // 🔴 CSS de erro (injetado uma vez)
+    const STYLE_ID = "estilo-ErroOb";
+    if (!document.getElementById(STYLE_ID)) {
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = `
+        .erro-obrigatorio {
+          border: 1px solid red;
+          border-radius: 15px;
+          padding: 0px 2px;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const oSidebar = conteinerId.querySelector("#ticket_sidebar");
+    if (!oSidebar) return null;
+
+    // 🧹 limpa erros antigos
+    oSidebar
+      .querySelectorAll(".erro-obrigatorio")
+      .forEach((el) => el.classList.remove("erro-obrigatorio"));
+
+    if (!caixaErro) return erroNaTela;
+
+    // ✅ lê corretamente os spans do erro
+    const osObrig = Array.from(caixaErro.querySelectorAll("li span")).map(
+      (span) =>
+        span.textContent.replace(" é obrigatório", "").replace(/"/g, "").trim(),
+    );
+
+    // 🔎 normalização segura
+    const normalizar = (txt = "") =>
+      txt
+        .replace("*", "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
+        .trim();
+
+    if (osObrig.length === 0) return null;
+
+    const obrigNorm = osObrig.map(normalizar);
+
+    // ✅ agora buscamos os LABELS (não "*")
+    const labels = oSidebar.querySelectorAll(
+      'label[data-garden-id="forms.input_label"]',
+    );
+
+    labels.forEach((label) => {
+      const textoLabel = normalizar(label.textContent);
+
+      if (obrigNorm.includes(textoLabel)) {
+        label.classList.add("erro-obrigatorio");
+      }
+    });
+
+    return erroNaTela;
+  }
+
+  function AtualizarTimerChat() {
+    if (!listaTicketCabecalho) return;
+
+    let atendimentosAtivos = 0;
+
+    for (const linha of listaTicketCabecalho) {
+      if (!linha) continue; // precisa ter datatime
+
+      //Hlog(`linha true`);
+      if (!linha.status) linha.status = getStatusAntesDoTicket(linha.id).status;
+
+      if (!linha.setor || !linha.agente) {
+        const AgenteESetor = EncontrarAgenteESetor(linha.id);
+        linha.setor = AgenteESetor.setor;
+        linha.agente = AgenteESetor.agente;
+      }
+
+      const abaTicket = document.querySelector(
+        `[data-entity-id="${CSS.escape(linha.id)}"][data-test-id="header-tab"]`,
+      );
+
+      const elementoContador = document.getElementById(`Contador${linha.id}`);
+
+      const normalize = (s) =>
+        (s || "").replace(/\s+/g, " ").trim().toUpperCase();
+
+      const estaResolvido =
+        ["RESOLVIDO", "FECHADO"].includes(normalize(linha.status)) &&
+        !marcarFaltaPreencher(linha.id);
+
+      const eMeu = config.NomeAt == linha.agente || stt.eMeuIg;
+
+      let eWwp = 1;
+      if (linha.setor) {
+        eWwp = normalize(linha.setor).includes(normalize("whatsapp"));
+      }
+      //Hlog(`eWwp ${linha.id}:  ${eWwp}/linha.setor: ${linha.setor}`);
+
+      //Hdebug(`Linha: `);
+
+      //Hdebug(linha);
+
+      if (!elementoContador) {
+        if (eMeu && !estaResolvido && eWwp) {
+          addContagem(linha.id); // cria contador se não existir
+        }
+        continue;
+      }
+
+      const agora = gerarDataHoraAtual(); // { data: "YYYY-MM-DD", hora: "HH:mm:ss" }
+      const datetimeConvertido = isoParaDataHora(
+        linha.PrimeiroDateTimeSequencia,
+      ); // idem, vindo do ISO salvo
+
+      //Hdebug(`datetimeConvertido: `);
+      //Hdebug(datetimeConvertido);
+
+      const diferencaUltimaMensAgora = exibirAHora(
+        agora,
+        0,
+        datetimeConvertido,
+      );
+      const diferencaSegundos = converterParaSegundos(
+        diferencaUltimaMensAgora.hora,
+      );
+
+      // --- COR DO FUNDO ---
+      const SeisM = converterParaSegundos("00:06:00");
+      const CincM = converterParaSegundos("00:05:00");
+      const TresM = converterParaSegundos("00:03:00");
+      //const CincS = converterParaSegundos("00:00:05");
+
+      const maiorDeSeis = diferencaSegundos > SeisM;
+      const maiorDeTres = diferencaSegundos > TresM;
+
+      elementoContador.style.backgroundColor =
+        diferencaSegundos > CincM
+          ? Ccor.Alerta
+          : maiorDeTres
+            ? Ccor.Aviso
+            : Ccor.Contagem;
+
+      if (abaTicket)
+        abaTicket.style.borderBottom = maiorDeSeis
+          ? `6px solid ${Ccor.Alerta}`
+          : "";
+
+      // --- TEXTO DO CONTADOR ---
+      elementoContador.textContent = tempoEncurtado(
+        diferencaUltimaMensAgora.hora,
+      );
+
+      if (
+        !eMeu ||
+        !eWwp ||
+        estaResolvido ||
+        agora.data !== datetimeConvertido.data
+      ) {
+        if (abaTicket && abaTicket.style.borderBottom !== "")
+          abaTicket.style.borderBottom = "";
+        elementoContador.remove();
+        Hlog(`Contador removido ${linha.id}`);
+      }
+
+      if (eMeu && !estaResolvido) {
+        atendimentosAtivos++;
+      }
+    }
+    if (atendimentosAtivos !== stt.NdeIdAtivo) {
+      stt.NdeIdAtivo = atendimentosAtivos;
+      Hlog(`Mudança stt.NdeIdAtivo: ${stt.NdeIdAtivo}`);
+    }
+  }
+
+  //partes do times <<<
 
   //atualizar nome ===>>
   function obterEntityIdSelecionado() {
@@ -4719,200 +4993,4 @@
   }
 
   //>> ==== atualizar nome Fim
-
-  function isoParaDataHora(iso) {
-    if (!iso) return { data: "", hora: "" };
-
-    // Detecta R ou A no final
-    let sufixo = "";
-    if (/[RA]$/.test(iso)) {
-      sufixo = iso.slice(-1); // "R" ou "A"
-      iso = iso.slice(0, -1); // remove a letra
-    }
-
-    const dois = (n) => String(n).padStart(2, "0");
-
-    let d;
-
-    if (sufixo === "A") {
-      // ⇨ ABSOLUTE = usar o horário exatamente como está
-      // criar Date, mas depois ignorar a conversão
-      const raw = iso.split("T");
-      const [ano, mes, dia] = raw[0].split("-");
-      const [h, m, s] = raw[1].split(":");
-
-      const data = `${ano}-${mes}-${dia}`;
-      const hora = `${h}:${m}:${s.slice(0, 2)}`;
-
-      return { data, hora };
-    } else {
-      // ⇨ RELATIVE ou genérico = converter para local
-      d = new Date(iso);
-
-      const data = `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-      const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}:${dois(d.getSeconds())}`;
-
-      return { data, hora };
-    }
-  }
-
-  function aMarcacaoObrig(f, erroSalv) {
-    if (!f) return;
-
-    // 🔴 CSS de erro (injetado uma vez)
-    const STYLE_ID = "estilo-ErroOb";
-    if (!document.getElementById(STYLE_ID)) {
-      const style = document.createElement("style");
-      style.id = STYLE_ID;
-      style.textContent = `
-        .erro-obrigatorio {
-          border: 1px solid red;
-          border-radius: 15px;
-          padding: 0px 2px;
-        }
-      `;
-      document.head.appendChild(style);
-    }
-
-    const oSidebar = f.querySelector("#ticket_sidebar");
-    if (!oSidebar) return;
-
-    // 🧹 limpa erros antigos
-    oSidebar
-      .querySelectorAll(".erro-obrigatorio")
-      .forEach((el) => el.classList.remove("erro-obrigatorio"));
-
-    if (!erroSalv) return;
-
-    // ✅ lê corretamente os spans do erro
-    const osObrig = Array.from(erroSalv.querySelectorAll("li span")).map(
-      (span) =>
-        span.textContent.replace(" é obrigatório", "").replace(/"/g, "").trim(),
-    );
-
-    // 🔎 normalização segura
-    const normalizar = (txt = "") =>
-      txt
-        .replace("*", "")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .trim();
-
-    if (osObrig.length === 0) return;
-
-    const obrigNorm = osObrig.map(normalizar);
-
-    // ✅ agora buscamos os LABELS (não "*")
-    const labels = oSidebar.querySelectorAll(
-      'label[data-garden-id="forms.input_label"]',
-    );
-
-    labels.forEach((label) => {
-      const textoLabel = normalizar(label.textContent);
-
-      if (obrigNorm.includes(textoLabel)) {
-        label.classList.add("erro-obrigatorio");
-      }
-    });
-  }
-
-  function EstaResolvido(id) {
-    const f = document.querySelector(
-      `[data-test-id="ticket-${CSS.escape(id)}-standard-layout"]`,
-    );
-
-    const erroSalv = f?.querySelector(
-      '[data-test-id="ticket_saving_error_notification"]',
-    );
-
-    aMarcacaoObrig(f, erroSalv);
-
-    const os = getStatusAntesDoTicket(id)?.status;
-    const enconAt = EncontrarAtribuido(id)?.Nome;
-
-    // fallback seguro do cache
-    if (!os || !enconAt) {
-      //Hlog("Falso");
-      return {
-        eMeu: stt.StatusTk?.[id]?.eMeu ?? 0,
-        Resol: stt.StatusTk?.[id]?.Resol ?? 0,
-      };
-    }
-
-    const eMeu = config.NomeAt === enconAt || stt.eMeuIg ? 1 : 0;
-
-    const Resol = !erroSalv && outrav.includes(os) ? 1 : 0;
-
-    stt.StatusTk[id] = { eMeu, Resol };
-
-    //Hlog(`Resolvido: ${Resol} / Emeu: ${eMeu}`);
-    return { eMeu, Resol };
-  }
-
-  function AtualizarTimerChat() {
-    if (!(ticketsSet instanceof Map)) return;
-
-    let aCont = 0;
-    for (const [id, info] of ticketsSet) {
-      if (!info || !info.seqPrimeiroDatetime || !info.nome || !info.status)
-        continue; // precisa ter datatime
-
-      const e = document.querySelector(
-        `[data-entity-id="${CSS.escape(id)}"][data-test-id="header-tab"]`,
-      );
-
-      const el = document.getElementById(`Contador${id}`);
-
-      const os = EstaResolvido(id);
-
-      if (!el) {
-        if (os.eMeu && !os.Resol && info.wpp) addContagem(id); // cria contador se não existir
-
-        continue;
-      }
-
-      const agora = gerarDataHora(); // { data: "YYYY-MM-DD", hora: "HH:mm:ss" }
-      const a = isoParaDataHora(info.seqPrimeiroDatetime); // idem, vindo do ISO salvo
-
-      // Só calcula se a data for a mesma
-      if (agora.data !== a.data) {
-        if (e && e.style.borderBottom !== "") e.style.borderBottom = "";
-        el.remove();
-        continue;
-      }
-
-      const c = exibirAHora(agora, 0, a);
-      const d = converterParaSegundos(c.hora);
-
-      // --- COR DO FUNDO ---
-      const SeisM = converterParaSegundos("00:06:00");
-      const CincM = converterParaSegundos("00:05:00");
-      const TresM = converterParaSegundos("00:03:00");
-      //const CincS = converterParaSegundos("00:00:05");
-
-      el.style.backgroundColor =
-        d > CincM ? Ccor.Alerta : d > TresM ? Ccor.Aviso : Ccor.Contagem;
-
-      if (e)
-        e.style.borderBottom = d >= SeisM ? `6px solid ${Ccor.Alerta}` : "";
-
-      // --- TEXTO DO CONTADOR ---
-      el.textContent = tempoEncurtado(c.hora);
-
-      if (os.Resol) {
-        if (e && e.style.borderBottom !== "") e.style.borderBottom = "";
-        el.remove();
-      }
-
-      if (os.eMeu && !os.Resol) {
-        aCont += 1;
-      }
-    }
-    if (aCont !== DDPausa.NdeIdAtivo) {
-      DDPausa.NdeIdAtivo = aCont;
-      Hlog(`Mudança DDPausa.NdeIdAtivo: ${DDPausa.NdeIdAtivo}`);
-      SalvandoVariConfig(1);
-    }
-  }
 })();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      0.0.0.52
+// @version      1.0.0.52
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -58,9 +58,37 @@
     RetPausaAtual: 0,
     iniPausaAtual: 0,
     tmpPausaAtual: 0,
+    versionSalva: 0,
+  };
+
+  const configPadrao = {
+    logueEntreDatas: 0,
+    disponibilidade: 0,
+    pausalimitada: 0,
+    OBS_ATIVO: 1,
+    VoltarPad: 0,
+    LadoBot: 0,
+    LadoBotAnterior: 0,
+    TolerOff: 40,
+    posicaoH: {
+      top: "34px",
+      right: "106px",
+      left: "",
+    },
+    posicaoV: {
+      top: "260px",
+      right: "0px",
+      left: "",
+    },
+    HistComp: 0,
+    RetPausaAtual: 0,
+    iniPausaAtual: 0,
+    tmpPausaAtual: 0,
+    versionSalva: GM_info.script.version,
   };
 
   const stt = {
+    InicioCodigo: 1,
     logueInicio: 1,
     observa: 1,
     Status: "",
@@ -622,6 +650,35 @@
   }
 
   //verifiDataLogue(1, { hora: "09:38:08", data: "2026-09-21" });
+
+  function seDeveResetar() {
+    let vaiResetar = 0;
+
+    if (config.versionSalva == undefined) {
+      Hlog("seDeveResetar versionSalva undefined");
+      vaiResetar = 1;
+    } else if (config.versionSalva) {
+      const [nu, nd, nt, nq] = GM_info.script.version.split(".");
+
+      const [onu, ond, ont, onq] = config.versionSalva.split(".");
+
+      if (nu > onu) {
+        Hlog("seDeveResetar Nova versão exige reset");
+        vaiResetar = 1;
+      }
+    } else {
+      Hlog("seDeveResetar config.versionSalva false");
+      vaiResetar = 1;
+    }
+
+    Hlog("seDeveResetar Versão atual: ", GM_info.script.version);
+
+    if (vaiResetar) {
+      config.VoltarPad = 1;
+      SalvandoVariConfig(1);
+      Hlog("seDeveResetar reset realizado");
+    }
+  }
 
   function converterParaSegundos(tempo) {
     // Mais tolerante: aceita "HH:MM:SS", "MM:SS" e números; retorna segundos inteiros.
@@ -1822,7 +1879,11 @@
     const agora = gerarDataHora();
 
     if (el) {
-      if (stt.logueInicio && !test.modoTeste) {
+      if (stt.InicioCodigo) {
+        seDeveResetar();
+        stt.InicioCodigo = 0;
+      }
+      if (!test.modoTeste && stt.logueInicio) {
         Hlog("Primeiro logue detectado");
         verifiDataLogue(0, agora);
         stt.logueInicio = 0;
@@ -2049,7 +2110,7 @@
       verConfig().logueSalvo &&
       dadosPrimLogue &&
       primeiroLogueMaior &&
-      !stt.logueInicio
+      !stt.InicioCodigo
     ) {
       if (stt.verificarDurac) {
         Hlog("Atualizando dadosPrimLogue");
@@ -2756,6 +2817,11 @@
       for (const chave in CorPad) {
         Ccor[chave] = CorPad[chave];
       }
+
+      for (const chave in configPadrao) {
+        config[chave] = configPadrao[chave];
+      }
+
       atualizarVisual();
       const c = document.getElementById("CaixaConfig");
       if (c) {
@@ -5276,6 +5342,12 @@
 
     const aFila = criarDiv();
     aFila.id = "aFilaDeEspera";
+    aFila.style.cssText = `
+      display: flex;
+      justify-content: center;
+      color: rgba(4, 4, 19, 0.56);
+      font-size: 12px;
+    `;
 
     conteinerGeral.prepend(aFila);
     conteinerGeral.prepend(aCaixaDaLista);
@@ -5297,8 +5369,12 @@
 
   function clickProximo() {
     const Next_page = document.querySelector('[aria-label="Next page"]');
-    if (!Next_page) return;
+    if (!Next_page) {
+      Hlog("Next_page Não encontrado.");
+      return;
+    }
     Next_page.click();
+    Hlog("Proxima Pagina Clicada.");
   }
 
   let VerificacaoDados = 1;

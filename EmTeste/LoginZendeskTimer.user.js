@@ -47,7 +47,7 @@
     VoltarPad: 0,
     NomeAt: "",
     DEBOUNCE_MS: 300,
-    versionSalva: 0,
+    versionSalva: GM_info.script.version,
   };
 
   const stt = {
