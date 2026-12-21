@@ -1051,11 +1051,11 @@
       cursor: pointer;
       background-color: white;
     `;
-    botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "N" : "S";
+    botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "🔕" : "🔔";
 
     botaoAlarmeInicial.addEventListener("click", () => {
       configUser.SomEstouro = !verConfig().SomEstouro;
-      botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "N" : "S";
+      botaoAlarmeInicial.textContent = verConfig().SomEstouro ? "🔕" : "🔔";
     });
 
     botaoAlarmeInicial.addEventListener("mouseover", () =>
@@ -3041,8 +3041,8 @@
         });
         const horaInputCaiHM = document.createElement("div");
         horaInputCaiHM.style.cssText = `display: flex; align-items: center;`;
-        const [horasS, minutosS, segundosS] = config[pausa]
-          .split(":")
+        const [horasS, minutosS, segundosS] = verConfig()
+          [pausa].split(":")
           .map(Number);
         const horaInputTE = entradatempo(
           "HoraEsc",
