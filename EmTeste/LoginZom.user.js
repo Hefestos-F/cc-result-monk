@@ -1099,8 +1099,8 @@
     botaoAlarmeInicial.id = "botaoAlarmeInicial";
     botaoAlarmeInicial.style.cssText = `
       display: none;
-      width: 20px;
-      height: 20px;
+      height: fit-content;
+      padding: 2px 4px;
       border-radius: 15px;
       border: 1px solid;
       border-color: ${Ccor.AreaAr};
@@ -1110,14 +1110,14 @@
       background-color: white;
     `;
     botaoAlarmeInicial.textContent = verConfig().SomEstouro
-      ? "Som: OFF"
-      : "Som: ON";
+      ? "Som: ON"
+      : "Som: OFF";
 
     botaoAlarmeInicial.addEventListener("click", () => {
       configUser.SomEstouro = !verConfig().SomEstouro;
       botaoAlarmeInicial.textContent = verConfig().SomEstouro
-        ? "Som: OFF"
-        : "Som: ON";
+        ? "Som: ON"
+        : "Som: OFF";
     });
 
     botaoAlarmeInicial.addEventListener("mouseover", () =>
