@@ -5385,7 +5385,9 @@
     const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
 
     const ignorarAgente =
-      dados.status == "ig" || (!dados.tempoInicio && !dados.tempoFim);
+      dados.status == "ig" ||
+      (!dados.tempoInicio && !dados.tempoFim) ||
+      dados.posicaoNova > 9;
 
     if (!itemlinhaExiste) {
       if (ignorarAgente) return;

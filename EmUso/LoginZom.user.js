@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LoginZom
 // @namespace    https://github.com/Hefestos-F/cc-result-monk
-// @version      1.0.0.52
+// @version      1.0.0.53
 // @description  that's all folks!
 // @author       almaviva.fpsilva
 // @match        https://zoom.us/*
@@ -5385,7 +5385,9 @@
     const itemlinhaExiste = document.getElementById("linha-" + dados.idAgente);
 
     const ignorarAgente =
-      dados.status == "ig" || (!dados.tempoInicio && !dados.tempoFim);
+      dados.status == "ig" ||
+      (!dados.tempoInicio && !dados.tempoFim) ||
+      dados.posicaoNova > 9;
 
     if (!itemlinhaExiste) {
       if (ignorarAgente) return;
